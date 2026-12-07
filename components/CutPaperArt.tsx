@@ -52,7 +52,7 @@ export default function CutPaperArt({ card, faceDown }: { card: Card; faceDown: 
   const simpleWildDraw = value === "wild4" || value === "wildDraw6" || value === "wildDraw10";
   const corners = (
     <>
-      {(wild && index.length > 2) && <rect x="6" y="7" width="37" height="16" rx="3" fill={DARK} />}
+      {wild && <rect x="6" y="7" width={index.length > 2 ? 37 : 24} height="16" rx="3" fill={DARK} />}
       <InkText x={9} y={19} size={wild ? (index.length > 2 ? 9 : 10) : (index.length > 2 ? 9 : 14)} fill={ink}>{index}</InkText>
       {!wild && <Mark mark={printed.mark} ink={ink} />}
       {(value === "6" || value === "9") && <path d="M9 21H17" stroke={ink} strokeWidth="1.2" />}
