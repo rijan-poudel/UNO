@@ -93,6 +93,7 @@ export default function UnoCard({
     <button
       type="button"
       className={className}
+      data-card-art="cut-paper"
       data-face={
         faceDown ? "back" : /^[0-9]$/.test(card.value) ? "number" : "action"
       }
@@ -115,6 +116,7 @@ export default function UnoCard({
   ) : (
     <div
       className={className}
+      data-card-art="cut-paper"
       data-face={
         faceDown ? "back" : /^[0-9]$/.test(card.value) ? "number" : "action"
       }

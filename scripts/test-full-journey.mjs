@@ -19,6 +19,8 @@ try {
     viewport: { width: 1280, height: 720 },
     reducedMotion: 'reduce',
   });
+  // Legacy browser preferences must not restore the retired deck.
+  await desktop.addInitScript(() => localStorage.setItem('uno.settings.cardStyle', 'nordic'));
   await desktop.goto(baseUrl);
   await desktop.waitForLoadState('networkidle');
 
@@ -30,6 +32,8 @@ try {
     playButton.first().waitFor({ state: 'visible' }),
     'Home Play button should be visible',
   );
+  const homeArt = desktop.locator('[data-card-art="cut-paper"] > svg').first();
+  await homeArt.waitFor({ state: 'visible' });
   await desktop.screenshot({ path: path.join(outDir, 'home-desktop.png') });
 
   // Open settings modal
@@ -42,6 +46,12 @@ try {
     'Settings modal is visible',
   );
   await desktop.screenshot({ path: path.join(outDir, 'settings-desktop.png') });
+
+  // Every settings preview uses the same card component and visible artwork.
+  await desktop.getByRole('button', { name: /Appearance/i }).click();
+  const preview = desktop.getByRole('region', { name: 'Card design' });
+  await preview.waitFor({ state: 'visible' });
+  assert.equal(await preview.locator('[data-card-art="cut-paper"] > svg:visible').count(), 4);
 
   // Close with Escape and assert focus recovery
   await desktop.keyboard.press('Escape');
@@ -74,6 +84,7 @@ try {
   // Assert held hand is present
   const handCards = desktop.locator('.hand-card');
   await handCards.first().waitFor({ state: 'visible' });
+  await handCards.first().locator('[data-card-art="cut-paper"] > svg').waitFor({ state: 'visible' });
   const cardCount = await handCards.count();
   assert.ok(cardCount > 0, `Player has cards in hand (found ${cardCount})`);
   await desktop.screenshot({

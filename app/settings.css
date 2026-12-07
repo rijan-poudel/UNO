@@ -1085,3 +1085,7 @@ html[data-reduced-motion="true"] *::after {
   width: 180px;
   max-width: 100%;
 }
+
+.card-design-preview { display: grid; gap: 12px; }
+.card-design-preview p { margin: 0; }
+.card-design-preview-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

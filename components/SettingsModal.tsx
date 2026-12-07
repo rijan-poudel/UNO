@@ -38,11 +38,8 @@ import {
   primeTableAudioFromUserGesture,
   playTableChime,
 } from "../lib/tableChimes";
-import {
-  getCardStyleSetting,
-  setCardStyleSetting,
-  subscribeDisplaySettings,
-} from "../lib/displaySettings";
+import UnoCard from "./UnoCard";
+import type { Card } from "../types/card";
 import Modal from "./Modal";
 import SettingSelect from "./ui/SettingSelect";
 import RuleProfileManager from "./RuleProfileManager";
@@ -250,11 +247,6 @@ export default function SettingsModal({
   const [help, setHelp] = useState(false);
   const [audio, setAudio] = useState(getAudioSettings);
   const [music, setMusic] = useState(getMusicContextSettings);
-  const cardStyle = useSyncExternalStore(
-    subscribeDisplaySettings,
-    getCardStyleSetting,
-    () => "swiss",
-  );
   const savedName = useSyncExternalStore(
     subscribePlayerName,
     getPlayerName,
@@ -547,23 +539,20 @@ export default function SettingsModal({
           </>
         )}
         {tab === "appearance" && (
-          <label className="preference-row">
-            <span>
-              <strong>Card style</strong>
-            </span>
-            <SettingSelect
-              aria-label="Card style"
-              value={cardStyle}
-              onChange={(e) =>
-                setCardStyleSetting(
-                  e.target.value === "nordic" ? "nordic" : "swiss",
-                )
-              }
-            >
-              <option value="swiss">Swiss Minimal</option>
-              <option value="nordic">Nordic Frost</option>
-            </SettingSelect>
-          </label>
+          <section aria-label="Card design" className="card-design-preview">
+            <strong>Cut paper</strong>
+            <p>The same printed deck appears throughout the game.</p>
+            <div className="card-design-preview-row">
+              {([
+                { id: "preview-red", color: "red", value: "7" },
+                { id: "preview-blue", color: "blue", value: "reverse" },
+                { id: "preview-wild", color: "wild", value: "wild4" },
+              ] satisfies Card[]).map((card) => (
+                <UnoCard key={card.id} card={card} sizeMultiplier={0.85} />
+              ))}
+              <UnoCard card={{ id: "preview-back", color: "wild", value: "wild" }} faceDown sizeMultiplier={0.85} />
+            </div>
+          </section>
         )}
         {tab === "audio" && (
           <>
