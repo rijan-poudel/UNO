@@ -2,6 +2,8 @@
 
 A responsive UNO game for one human with bots, or private online rooms with up to six players. Built with Next.js 16.4, React 19, TypeScript, and Socket.IO.
 
+[Engineering case study — design decisions, walkthrough and verification](docs/CASE_STUDY.md)
+
 ## Start playing locally
 
 Requires Node.js 22+ and npm.
