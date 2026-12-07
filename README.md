@@ -1,8 +1,12 @@
 # UNO — Small cards. Big rivalry.
 
-A responsive UNO game for one human with bots, or private online rooms with up to six players. Built with Next.js 16.4, React 19, TypeScript, and Socket.IO.
+A responsive UNO game for one human with bots, or private online rooms with up to six players. Built with Next.js 16.5, React 19, TypeScript, and Socket.IO.
 
 [Engineering case study — design decisions, walkthrough and verification](docs/CASE_STUDY.md)
+
+![UNO home screen featuring the cut-paper cards](docs/screenshots/home-desktop.jpg)
+
+*Actual browser capture from the [successful browser verification run](https://github.com/rijan-poudel/UNO/actions/runs/47839754058), resized for documentation.*
 
 ## Start playing locally
 
@@ -55,7 +59,7 @@ npm run dev:socket
 npm run check:multiplayer
 ```
 
-The checks use Node assertions and the installed TypeScript runner; no test framework is required. Set `UNO_CHECK_SOCKET_URL` to point the multiplayer check at a different local server. CI runs all of these checks.
+The checks use Node assertions and the installed TypeScript runner; no test framework is required. Set `UNO_CHECK_SOCKET_URL` to point the multiplayer check at a different local server. CI runs all of these checks. The [Browser preview workflow](.github/workflows/browser-preview.yml) additionally captures screenshots and verifies navigation, keyboard focus, and responsive layouts.
 
 ## Project map
 
@@ -115,7 +119,7 @@ For a phone on the same Wi-Fi, use the network URL printed by `npm run dev`. Bot
 - `agent/` is a separate legacy tool and remains excluded from lint/type checks.
 - The production dependency audit is clean. The lint toolchain still reports an upstream `braces` advisory; npm’s proposed force fix downgrades Next’s ESLint configuration. Do not apply that incompatible downgrade.
 
-Home centers Play/Create/Join beneath a small fan of native cards. The Color play arena uses a blue field, human portraits, amber turn cues, vivid card faces, a curved hand, Outfit UI type and Space Grotesk card numerals. Swiss Minimal is the default; choose Nordic Frost in Settings → Appearance → Card style. Both styles share the existing table geometry, direct card handling and game motion. Card-art provenance is retained in `public/artwork/cards/`. Tap a legal card or drag it upward to play; nonmatching cards remain inspectable. Draw from the physical deck. Pass and UNO appear only when eligible; a previously inspected card can retain a named Play fallback when it becomes legal. Sorting and activity live in the menu. Pickup feedback starts on actual activation, followed by snapshot contact audio; optional music and voice never hold up turns. Wins and streaks are honest device-local history. Classic UNO, UNO Show ’Em No Mercy and UNO All Wild have distinct decks and actions. The three originals are fixed. Settings → Game rules lets you choose one, create an editable custom copy, and pin up to three favorites to Home. No Mercy uses a charcoal/crimson field and All Wild uses plum; the table follows the edition. Flip and Flex remain future implementations. The game uses timed rounds and a completed-round win tally, without tournament point scoring or bluff/challenge play.
+Home centers Play/Create/Join beneath a small fan of native cards. The Color play arena uses a blue field, human portraits, amber turn cues, vivid card faces, a curved hand, Outfit UI type and Space Grotesk card numerals. The shared card renderer uses cut-paper artwork. Appearance settings retain the Swiss Minimal and Nordic Frost options; both share table geometry, direct card handling and game motion. Card-art provenance is retained in `public/artwork/cards/`. Tap a legal card or drag it upward to play; nonmatching cards remain inspectable. Draw from the physical deck. Pass and UNO appear only when eligible; a previously inspected card can retain a named Play fallback when it becomes legal. Sorting and activity live in the menu. Pickup feedback starts on actual activation, followed by snapshot contact audio; optional music and voice never hold up turns. Wins and streaks are honest device-local history. Classic UNO, UNO Show ’Em No Mercy and UNO All Wild have distinct decks and actions. The three originals are fixed. Settings → Game rules lets you choose one, create an editable custom copy, and pin up to three favorites to Home. No Mercy uses a charcoal/crimson field and All Wild uses plum; the table follows the edition. Flip and Flex remain future implementations. The game uses timed rounds and a completed-round win tally, without tournament point scoring or bluff/challenge play.
 
 ### Persistent multiplayer host
 
