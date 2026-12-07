@@ -6,6 +6,7 @@ import { DRAW_AMOUNTS, UnoActionSymbol } from "./icons/UnoActionSymbol";
 import { getCardLabel } from "../types/card";
 import type { Card, CardColor, CardValue } from "../types/card";
 import styles from "./UnoCard.module.css";
+import CutPaperArt from "./CutPaperArt";
 
 interface UnoCardProps {
   card: Card;
@@ -103,6 +104,7 @@ export default function UnoCard({
       aria-label={ariaLabel ?? `Play ${label}`}
       tabIndex={tabIndex}
     >
+      <CutPaperArt card={card} faceDown={faceDown} />
       {content}
       {cornerHint && (
         <span className={styles.playHint} data-card-hint aria-hidden="true">
@@ -120,6 +122,7 @@ export default function UnoCard({
       role="img"
       aria-label={label}
     >
+      <CutPaperArt card={card} faceDown={faceDown} />
       {content}
     </div>
   );
