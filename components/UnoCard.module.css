@@ -1,8 +1,8 @@
-/* Swiss faces share existing hand geometry and interaction; Nordic changes ink only. */
+/* Printed deck: original color fields and warm stock edges; Nordic remains available. */
 .face:global(.uno-card) {
   --card-ground: #0d0f17;
   --card-ink: #ffffff;
-  --card-elevation: inset 0 1px 1px #ffffff14, 0 4px 14px #00000059;
+  --card-elevation: inset 0 1px 0 #ffffff30, 0 2px 0 #17201e70, 0 5px 12px #00000045;
   --wild-red: #f43f5e;
   --wild-blue: #24a9f0;
   --wild-yellow: #fbbf24;
@@ -18,19 +18,19 @@
   font-style: normal;
 }
 .face:global(.card-red) {
-  --card-ground: #df254b;
+  --card-ground: #b9273d;
   --card-glow: #df254b66;
 }
 .face:global(.card-blue) {
-  --card-ground: #007bb5;
+  --card-ground: #235c9d;
   --card-glow: #007bb566;
 }
 .face:global(.card-green) {
-  --card-ground: #008458;
+  --card-ground: #28694c;
   --card-glow: #00845866;
 }
 .face:global(.card-yellow) {
-  --card-ground: #f59e0b;
+  --card-ground: #edbb3c;
   --card-ink: #1a1400;
   --card-glow: #f59e0b66;
 }
@@ -171,4 +171,50 @@
     sans-serif;
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* Printed stock: an inset color field and a fine registration line.
+   No geometry changes: the hand, discard pile and travel ghosts share this face. */
+:global(:root:not([data-card-style="nordic"])) .face:global(.uno-card) {
+  border: max(1px, calc(3px * var(--card-scale, 1))) solid #f4ecd9;
+  border-radius: calc(9px * var(--card-scale, 1));
+  overflow: hidden;
+  isolation: isolate;
+}
+:global(:root:not([data-card-style="nordic"])) .face:global(.uno-card)::before {
+  content: "";
+  position: absolute;
+  inset: calc(3px * var(--card-scale, 1));
+  border: 1px solid currentColor;
+  border-radius: calc(4px * var(--card-scale, 1));
+  opacity: .22;
+  pointer-events: none;
+}
+:global(:root:not([data-card-style="nordic"])) .face[data-face="number"] :global(.card-value) {
+  font-size: calc(65px * var(--card-scale, 1));
+  font-weight: 700;
+  letter-spacing: -.065em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+:global(:root:not([data-card-style="nordic"])) .face :global(.card-index.top) {
+  top: 9%;
+  left: 10%;
+}
+:global(:root:not([data-card-style="nordic"])) .face :global(.card-index.bottom) {
+  bottom: 9%;
+  right: 10%;
+}
+:global(:root:not([data-card-style="nordic"])) .face .backFrame {
+  inset: 8%;
+  border-color: #eae0ca55;
+  border-radius: calc(5px * var(--card-scale, 1));
+  background: repeating-linear-gradient(135deg, transparent 0 7px, #f4ecd910 7px 8px);
+}
+:global(:root:not([data-card-style="nordic"])) .face .backMark {
+  transform: none;
+  color: #f4ecd9;
+  letter-spacing: -.07em;
+}
+:global(:root:not([data-card-style="nordic"])) .face .backMark > span {
+  color: #edbb3c;
 }
