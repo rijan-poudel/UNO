@@ -17,6 +17,7 @@ try {
   console.log('--- 1. Desktop 1280x720: Home -> Settings -> Play -> Hand ---');
   const desktop = await browser.newPage({
     viewport: { width: 1280, height: 720 },
+    reducedMotion: 'reduce',
   });
   await desktop.goto(baseUrl);
   await desktop.waitForLoadState('networkidle');
@@ -72,16 +73,18 @@ try {
 
   // Assert held hand is present
   const handCards = desktop.locator('.hand-card');
+  await handCards.first().waitFor({ state: 'visible' });
   const cardCount = await handCards.count();
   assert.ok(cardCount > 0, `Player has cards in hand (found ${cardCount})`);
   await desktop.screenshot({
-    path: path.join(outDir, 'game-desktop-6seats.png'),
+    path: path.join(outDir, 'game-desktop.png'),
   });
   await desktop.close();
 
   console.log('--- 2. Short Landscape 568x320: Viewport Document Bounds ---');
   const shortPhone = await browser.newPage({
     viewport: { width: 568, height: 320 },
+    reducedMotion: 'reduce',
   });
   await shortPhone.goto(baseUrl);
   await shortPhone.waitForLoadState('networkidle');
@@ -101,6 +104,7 @@ try {
     .or(shortPhone.getByRole('button', { name: /Resume/i }));
   await shortPlay.first().click();
   await shortPhone.locator('.game-page').waitFor({ state: 'visible' });
+  await shortPhone.locator('.hand-card').first().waitFor({ state: 'visible' });
 
   // Assert no document horizontal overflow on Table
   docW = await shortPhone.evaluate(() => document.documentElement.scrollWidth);
@@ -116,6 +120,7 @@ try {
   console.log('--- 3. Wide Landscape 844x390: Viewport Document Bounds ---');
   const widePhone = await browser.newPage({
     viewport: { width: 844, height: 390 },
+    reducedMotion: 'reduce',
   });
   await widePhone.goto(baseUrl);
   await widePhone.waitForLoadState('networkidle');
@@ -125,6 +130,7 @@ try {
     .or(widePhone.getByRole('button', { name: /Resume/i }));
   await widePlay.first().click();
   await widePhone.locator('.game-page').waitFor({ state: 'visible' });
+  await widePhone.locator('.hand-card').first().waitFor({ state: 'visible' });
 
   docW = await widePhone.evaluate(() => document.documentElement.scrollWidth);
   clientW = await widePhone.evaluate(
