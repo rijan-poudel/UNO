@@ -207,3 +207,5 @@
   letter-spacing: normal;
 }
 .face > .cutArt text[text-anchor="middle"] { text-anchor: middle; }
+
+.face > .cutArt text:not([text-anchor]) { text-anchor: middle; }
