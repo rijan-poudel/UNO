@@ -13,6 +13,8 @@
     "lint": "eslint",
     "check:types": "tsc --noEmit",
     "check:game": "tsx scripts/check-game.ts",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
     "check:multiplayer": "tsx scripts/check-card-network.ts && tsx scripts/check-multiplayer.ts && tsx scripts/check-turn-network.ts && tsx scripts/check-private-network.ts && tsx scripts/check-friends-network.ts && tsx scripts/check-edition-network.ts",
     "audio:prepare": "node scripts/prepare-audio.mjs",
     "format": "prettier --write app components hooks lib server scripts types docs .github *.json *.ts *.mjs *.md",
@@ -33,8 +35,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "concurrently": "^9.2.1",
@@ -42,7 +45,8 @@
     "eslint-config-next": "16.5.0",
     "prettier": "^3.9.10",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"

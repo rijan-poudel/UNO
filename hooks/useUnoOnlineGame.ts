@@ -652,7 +652,7 @@ export function useUnoOnlineGame() {
 
   useEffect(() => {
     if (!state.room || !state.playerId) {
-      if (state.room === null) {
+      if (state.room === null && roomSession.current !== undefined) {
         roomSession.current = null;
         reconnectTokenRef.current = undefined;
       }

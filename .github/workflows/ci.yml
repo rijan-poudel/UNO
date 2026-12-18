@@ -17,6 +17,7 @@ jobs:
       - run: npm run check:types
       - run: npm run check:game
       - run: npm run check:audio
+      - run: npm run test:unit
       - name: Check multiplayer protocol
         run: |
           npm run start:socket > /tmp/uno-socket.log 2>&1 &
@@ -28,4 +29,8 @@ jobs:
           done
           npm run check:multiplayer
       - run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run 2-browser online E2E test
+        run: npm run test:e2e
       - run: npm audit --omit=dev
