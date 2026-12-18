@@ -63,10 +63,20 @@ function channelOk(channel: string, minGapMs: number): boolean {
   return true;
 }
 
-/** Warm the clips while the user is setting up, never on a card's critical path. */
+/** Warm core clips while setting up; avoid flooding connections with all 29 clips at once. */
 export function preloadBoardVoiceovers(): void {
   if (typeof Audio === 'undefined' || !getAudioSettings().voiceInGame) return;
-  for (const stem of Object.keys(STEM_TO_AUDIOS)) {
+  for (const stem of [
+    'uno',
+    'skip',
+    'reverse',
+    'plus_two',
+    'color_change_red',
+    'color_change_blue',
+    'color_change_yellow',
+    'color_change_green',
+  ]) {
+    if (!STEM_TO_AUDIOS[stem]) continue;
     const path = audioUrlsForStem(stem)[0];
     if (!path || audioCache[path]) continue;
     const audio = new Audio(path);
@@ -95,7 +105,7 @@ function playBoardVoicePath(paths: string[], volume: number): void {
   const expiry = window.setTimeout(() => {
     if (voiceRequest === request && activeBoardVoice === audio && !started)
       stopBoardVoiceover();
-  }, 180);
+  }, 120);
   voiceExpiry = expiry;
   audio.onplaying = () => {
     started = true;

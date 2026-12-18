@@ -214,9 +214,9 @@ function tone(
   gain.gain.setValueAtTime(0.0001, at);
   gain.gain.exponentialRampToValueAtTime(
     Math.max(0.0001, volume * 0.2),
-    at + 0.008,
+    at + 0.006,
   );
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
   osc.connect(gain).connect(ctx.destination);
   osc.onended = () => {
     osc.disconnect();
@@ -224,16 +224,16 @@ function tone(
   };
   retain(osc);
   osc.start(at);
-  osc.stop(at + 0.15);
+  osc.stop(at + 0.12);
 }
 function landing(ctx: AudioContext, volume: number): void {
-  const at = ctx.currentTime + 0.008;
+  const at = ctx.currentTime + 0.004;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.frequency.setValueAtTime(135, at);
-  osc.frequency.exponentialRampToValueAtTime(65, at + 0.045);
+  osc.frequency.exponentialRampToValueAtTime(65, at + 0.042);
   gain.gain.setValueAtTime(Math.max(0.0001, volume * 0.32), at);
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.065);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
   osc.connect(gain).connect(ctx.destination);
   osc.onended = () => {
     osc.disconnect();
@@ -241,7 +241,7 @@ function landing(ctx: AudioContext, volume: number): void {
   };
   retain(osc);
   osc.start(at);
-  osc.stop(at + 0.07);
+  osc.stop(at + 0.065);
 }
 function canSound(event: TableChime): boolean {
   const settings = getAudioSettings();
@@ -316,6 +316,7 @@ function renderChime(ctx: AudioContext, event: TableChime): void {
         'wild4',
         'reverse',
         'skip',
+        'wild',
       ].includes(event)
     )
       return;
@@ -334,9 +335,11 @@ function renderChime(ctx: AudioContext, event: TableChime): void {
       tone(
         ctx,
         frequency,
-        ctx.currentTime + i * 0.08,
+        ctx.currentTime + i * 0.055,
         volume *
-          (['draw2', 'wild4', 'reverse', 'skip'].includes(event) ? 0.65 : 1),
+          (['draw2', 'wild4', 'reverse', 'skip', 'wild'].includes(event)
+            ? 0.65
+            : 1),
       ),
     );
   } catch {

@@ -11,27 +11,109 @@ import { preloadBoardVoiceovers } from "../lib/voiceAnnouncer";
 let music: HTMLAudioElement | null = null;
 let activeContext: MusicContext = "lobby";
 let users = 0;
+let musicPlayEpoch = 0;
+let musicFadeRaf: number | null = null;
+
+function cancelMusicFade(): void {
+  if (musicFadeRaf !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(musicFadeRaf);
+  }
+  musicFadeRaf = null;
+}
+
+function shouldPlayMusic(): boolean {
+  const settings = getAudioSettings();
+  return (
+    !settings.muted &&
+    !document.hidden &&
+    isMusicEnabledForContext(activeContext) &&
+    settings.musicVolume > 0
+  );
+}
+
+function fadeMusicTo(targetVolume: number): void {
+  if (!music) return;
+  cancelMusicFade();
+  if (
+    typeof requestAnimationFrame !== "function" ||
+    typeof performance === "undefined"
+  ) {
+    music.volume = targetVolume;
+    return;
+  }
+  const el = music;
+  const startVolume = el.volume;
+  const startAt = performance.now();
+  const duration = 260;
+  const step = (now: number) => {
+    if (music !== el || !shouldPlayMusic()) {
+      musicFadeRaf = null;
+      return;
+    }
+    const progress = Math.min(1, (now - startAt) / duration);
+    el.volume = startVolume + (targetVolume - startVolume) * progress;
+    if (progress < 1) {
+      musicFadeRaf = requestAnimationFrame(step);
+    } else {
+      musicFadeRaf = null;
+    }
+  };
+  musicFadeRaf = requestAnimationFrame(step);
+}
+
+function getMusicElement(): HTMLAudioElement {
+  if (!music) {
+    music = Object.assign(new Audio("/audio/music.mp3"), {
+      loop: true,
+      preload: "auto",
+    });
+    music.addEventListener("playing", () => {
+      if (!shouldPlayMusic()) {
+        music?.pause();
+        return;
+      }
+      const target = getAudioSettings().musicVolume * 0.5;
+      fadeMusicTo(target);
+    });
+  }
+  return music;
+}
+
 function syncMusic(): void {
   if (typeof window === "undefined") return;
   const settings = getAudioSettings();
-  if (
-    settings.muted ||
-    document.hidden ||
-    !isMusicEnabledForContext(activeContext) ||
-    settings.musicVolume <= 0
-  ) {
+  if (!shouldPlayMusic()) {
+    musicPlayEpoch++;
+    cancelMusicFade();
     music?.pause();
     return;
   }
-  music ??= Object.assign(new Audio("/audio/music.mp3"), {
-    loop: true,
-    preload: "none",
-  });
-  music.volume = settings.musicVolume * 0.5;
-  if (music.paused) void music.play().catch(() => {});
+  const el = getMusicElement();
+  const target = settings.musicVolume * 0.5;
+  if (el.paused) {
+    const epoch = ++musicPlayEpoch;
+    el.volume = 0;
+    void el
+      .play()
+      .then(() => {
+        if (epoch !== musicPlayEpoch || !shouldPlayMusic()) {
+          el.pause();
+          return;
+        }
+        fadeMusicTo(getAudioSettings().musicVolume * 0.5);
+      })
+      .catch(() => {});
+  } else {
+    el.volume = target;
+  }
 }
 function unlock() {
   primeTableAudioFromUserGesture();
+  const settings = getAudioSettings();
+  if (!settings.muted && settings.musicVolume > 0 && typeof Audio !== "undefined") {
+    const el = getMusicElement();
+    if (el.readyState === 0) el.load?.();
+  }
   syncMusic();
 }
 function applySettings() {

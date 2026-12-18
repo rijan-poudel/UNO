@@ -18,6 +18,12 @@
   box-shadow: 0 4px 10px #061e4c35;
   transform: none;
   text-align: left;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 :global(.game-main) .seat .label :global(.player-avatar) {
   grid-column: 1;

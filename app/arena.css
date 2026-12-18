@@ -9,6 +9,20 @@
   --ui-line: #3b4e66;
   --ui-accent-red: #ff536f;
   --turn-accent: #ffe329;
+  --pill-top: #143f87;
+  --pill-bottom: #0b2859;
+  --pill-edge: #061b3e;
+  --pill-border: #6396eb4d;
+  --pill-text: #fff7e7;
+  --pill-muted: #cfe0fa;
+  --pill-dial-top: #1b4a90;
+  --pill-dial-bottom: #08204a;
+  --pill-dial-text: #ffe89a;
+  --pill-local-top: #ffe06d;
+  --pill-local-bottom: #ffca30;
+  --pill-local-edge: #bd861e;
+  --pill-local-text: #382506;
+  --pill-local-muted: #5a3e0a;
   --hand-scale: 1.65;
   --pile-scale: 1.35;
   --hand-height: 208px;
@@ -38,10 +52,38 @@
 .game-page.mood-no-mercy {
   --stage: #140c12;
   --stage-light: #2c121d;
+  --pill-top: #471628;
+  --pill-bottom: #2b0c18;
+  --pill-edge: #1a060e;
+  --pill-border: #ff6b8652;
+  --pill-text: #fff4f2;
+  --pill-muted: #f2c4ce;
+  --pill-dial-top: #632037;
+  --pill-dial-bottom: #240914;
+  --pill-dial-text: #ffd45a;
+  --pill-local-top: #ffdf73;
+  --pill-local-bottom: #ffb629;
+  --pill-local-edge: #a66208;
+  --pill-local-text: #2e1604;
+  --pill-local-muted: #5b2c06;
 }
 .game-page.mood-all-wild {
   --stage: #26163b;
   --stage-light: #482366;
+  --pill-top: #47256b;
+  --pill-bottom: #2d1447;
+  --pill-edge: #1b0a2d;
+  --pill-border: #c59bff52;
+  --pill-text: #faf5ff;
+  --pill-muted: #dfc9f7;
+  --pill-dial-top: #5e338c;
+  --pill-dial-bottom: #210e36;
+  --pill-dial-text: #ffe89a;
+  --pill-local-top: #ffdf73;
+  --pill-local-bottom: #ffca33;
+  --pill-local-edge: #9f6d14;
+  --pill-local-text: #2a183b;
+  --pill-local-muted: #523466;
 }
 .game-page.mood-stack {
   --stage: #143975;
@@ -50,6 +92,20 @@
 .game-page.mood-wild {
   --stage: #302247;
   --stage-light: #523466;
+  --pill-top: #47256b;
+  --pill-bottom: #2d1447;
+  --pill-edge: #1b0a2d;
+  --pill-border: #c59bff52;
+  --pill-text: #faf5ff;
+  --pill-muted: #dfc9f7;
+  --pill-dial-top: #5e338c;
+  --pill-dial-bottom: #210e36;
+  --pill-dial-text: #ffe89a;
+  --pill-local-top: #ffdf73;
+  --pill-local-bottom: #ffca33;
+  --pill-local-edge: #9f6d14;
+  --pill-local-text: #2a183b;
+  --pill-local-muted: #523466;
 }
 .game-page :focus-visible {
   outline: 2px solid var(--club-paper);
@@ -965,15 +1021,20 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 14px 7px 7px;
+  padding: 6px 15px 7px 7px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #0d316b, #0a2857);
-  color: #fff7e7;
+  border: 1px solid var(--pill-border);
+  background: linear-gradient(180deg, var(--pill-top), var(--pill-bottom));
+  color: var(--pill-text);
   box-shadow:
     inset 0 1px 0 #ffffff24,
-    inset 0 -2px 0 #06204b,
-    0 3px 0 #071e46,
-    0 9px 18px #061e4c59;
+    inset 0 -2px 0 var(--pill-edge),
+    0 3px 0 #040d1e99,
+    0 9px 18px #040b1866;
+  transition:
+    background 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
 }
 .turn-message > span:last-child {
   display: flex;
@@ -990,27 +1051,32 @@
   line-height: 1.15;
 }
 .turn-message small {
-  color: #cfe0fa;
+  color: var(--pill-muted);
   font-size: 11px;
   line-height: 1.25;
 }
 .turn-cue-local .turn-message {
-  background: linear-gradient(180deg, #ffdd70, #ffcb36);
-  color: #38290c;
+  border-color: #fff3baa6;
+  background: linear-gradient(
+    180deg,
+    var(--pill-local-top),
+    var(--pill-local-bottom)
+  );
+  color: var(--pill-local-text);
   box-shadow:
-    inset 0 1px 0 #fff3ba,
-    inset 0 -2px 0 #bf8a28,
-    0 3px 0 #a87b1e,
-    0 9px 16px #061e4c66;
+    inset 0 1px 0 #fff7cf,
+    inset 0 -2px 0 var(--pill-local-edge),
+    0 3px 0 #6e4e1199,
+    0 9px 16px #040b1866;
 }
 @media (prefers-reduced-motion: no-preference) {
   .turn-cue-local .turn-message {
-    animation: turn-cue-arrive 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: turn-cue-arrive 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 @keyframes turn-cue-arrive {
   from {
-    transform: scale(0.94);
+    transform: scale(0.95);
     opacity: 0.85;
   }
   to {
@@ -1019,7 +1085,7 @@
   }
 }
 .turn-cue-local .turn-message small {
-  color: #5a410f;
+  color: var(--pill-local-muted);
 }
 .turn-countdown {
   position: relative;
@@ -1029,12 +1095,16 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 26%, #1b4a90, #08204a 76%);
+  background: radial-gradient(
+    circle at 32% 26%,
+    var(--pill-dial-top),
+    var(--pill-dial-bottom) 76%
+  );
   box-shadow:
     inset 0 3px 5px #03122ecc,
     inset 0 -2px 2px #ffffff26,
     0 0 0 2px #ffffff2b;
-  color: #ffe89a;
+  color: var(--pill-dial-text);
   font-family: var(--font-card), sans-serif;
   font-size: 16px;
   font-weight: 800;
@@ -1042,12 +1112,12 @@
   font-variant-numeric: tabular-nums;
 }
 .turn-cue-local .turn-countdown {
-  background: radial-gradient(circle at 32% 26%, #fff6d6, #ffcf49 76%);
-  color: #6b4c0e;
+  background: radial-gradient(circle at 32% 26%, #fff8dc, #ffcf49 76%);
+  color: var(--pill-local-text);
   box-shadow:
     inset 0 3px 5px #b57f1c66,
     inset 0 -2px 2px #fffbe8a6,
-    0 0 0 2px #38290c1f;
+    0 0 0 2px #38290c22;
 }
 .turn-countdown svg {
   position: absolute;
@@ -1422,20 +1492,31 @@
 
 /* One action lane keeps the declaration beside Play / Pass. */
 .game-main .move-buttons {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .game-main .move-buttons .button {
   min-height: 44px;
+  border-radius: 999px;
 }
 .game-main .move-buttons .uno-button {
-  color: #392700 !important;
-  background: #ffd000;
+  color: var(--pill-local-text) !important;
+  background: linear-gradient(
+    180deg,
+    var(--pill-local-top),
+    var(--pill-local-bottom)
+  );
+  border: 1px solid #fff3baa6;
   box-shadow:
-    inset 0 -3px 2px #bd7600,
-    0 4px 8px #03091260;
-  min-width: 68px;
+    inset 0 1px 0 #fff7cf,
+    inset 0 -2px 0 var(--pill-local-edge),
+    0 4px 10px #03091255;
+  min-width: 72px;
+  padding: 6px 16px;
   transition:
-    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 140ms ease;
 }
 .game-main .move-buttons .uno-button:active {
@@ -1446,11 +1527,11 @@
   font-weight: 800;
   letter-spacing: 0.03em;
   font-family: var(--font-card), sans-serif;
-  font-size: 18px;
-  background: linear-gradient(180deg, #ffe066, #ffc700);
+  font-size: 17px;
+  background: linear-gradient(180deg, #ffe26a, #ffc400);
   box-shadow:
     inset 0 1px 0 #fff8d6,
-    inset 0 -3px 2px #bd7600,
+    inset 0 -2px 0 var(--pill-local-edge),
     0 4px 14px rgba(255, 208, 0, 0.45);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1464,7 +1545,7 @@
     transform: scale(1);
     box-shadow:
       inset 0 1px 0 #fff8d6,
-      inset 0 -3px 2px #bd7600,
+      inset 0 -2px 0 var(--pill-local-edge),
       0 0 0 0 rgba(255, 208, 0, 0.5),
       0 4px 14px rgba(255, 208, 0, 0.4);
   }
@@ -1472,7 +1553,7 @@
     transform: scale(1.04);
     box-shadow:
       inset 0 1px 0 #fff8d6,
-      inset 0 -3px 2px #bd7600,
+      inset 0 -2px 0 var(--pill-local-edge),
       0 0 0 4px rgba(255, 208, 0, 0),
       0 6px 20px rgba(255, 208, 0, 0.65);
   }
@@ -1480,10 +1561,55 @@
 .game-main .move-buttons .uno-called {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: #fff7e7;
-  font-size: 12px;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #0f3a26eb;
+  border: 1px solid #53dea070;
+  color: #b7f7d8;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
   white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 #ffffff1a,
+    0 4px 10px #040b1855;
+}
+.game-main .move-buttons .pass-button {
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-weight: 750;
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+.game-main .move-buttons .pass-button.primary {
+  border: 1px solid #fff3baa6;
+  background: linear-gradient(
+    180deg,
+    var(--pill-local-top),
+    var(--pill-local-bottom)
+  );
+  color: var(--pill-local-text);
+  box-shadow:
+    inset 0 1px 0 #fff7cf,
+    inset 0 -2px 0 var(--pill-local-edge),
+    0 4px 12px #040b1855;
+}
+.game-main .move-buttons .pass-button.secondary {
+  border: 1px solid var(--pill-border);
+  background: linear-gradient(180deg, var(--pill-top), var(--pill-bottom));
+  color: var(--pill-text);
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    inset 0 -2px 0 var(--pill-edge),
+    0 4px 12px #040b1855;
+}
+.game-main .move-buttons .play-selected {
+  border-radius: 999px;
 }
 .card-play-dialog {
   width: min(540px, calc(100vw - 32px));
@@ -1584,29 +1710,16 @@
   }
 }
 
-/* Fixed slots preserve the UNO / Pass relationship as each becomes available. */
+/* Pill row keeps UNO / UNO called / Pass aligned cleanly across viewports. */
 .game-main .move-buttons {
-  display: grid;
-  grid-template-columns: 72px 84px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
-.game-main .move-buttons .uno-button,
-.game-main .move-buttons .uno-called {
-  grid-column: 1;
-  grid-row: 1;
-  justify-content: center;
-  min-height: 44px;
-  white-space: normal;
-  text-align: center;
-}
-.game-main .move-buttons .pass-button {
-  grid-column: 2;
-  grid-row: 1;
-}
 .game-main .move-buttons .play-selected {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  max-width: 164px;
+  max-width: 184px;
 }
 
 .game-menu .game-sort-control {
@@ -1964,10 +2077,19 @@
     justify-self: start;
   }
   .centered-board .turn-message {
-    padding: 5px 10px 6px 5px;
+    padding: 5px 12px 6px 5px;
     gap: 6px;
-    border-radius: 12px;
+    border-radius: 999px;
     min-height: 44px;
+  }
+  .centered-board .move-buttons {
+    max-width: 100%;
+    gap: 6px;
+  }
+  .centered-board .move-buttons .button {
+    min-height: 40px;
+    padding: 5px 12px;
+    font-size: 13px;
   }
   .centered-board .turn-message strong {
     font-size: 12px;
@@ -2272,15 +2394,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 10px;
+  height: 34px;
+  padding: 0 11px;
   border-radius: 999px;
-  background: #0d2144e0;
-  border: 1px solid #b1d1ff44;
-  color: #fff7e7;
+  background: var(--pill-bottom);
+  border: 1px solid var(--pill-border);
+  color: var(--pill-text);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
   white-space: nowrap;
+  box-shadow: 0 3px 10px #040b1840;
 }
 .online-status-dot {
   width: 8px;
