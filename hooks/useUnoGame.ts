@@ -421,7 +421,12 @@ export function useUnoGame(paused = false) {
   // ── Human: pass after drawing ─────────────────────────────────────────────
 
   const pass = useCallback(() => {
-    if (!game || !game.drawnThisTurn || game.pendingDraw > 0 || game.pendingRoulette)
+    if (
+      !game ||
+      !game.drawnThisTurn ||
+      game.pendingDraw > 0 ||
+      game.pendingRoulette
+    )
       return;
     try {
       const next = passTurn(game, game.currentPlayerIndex);

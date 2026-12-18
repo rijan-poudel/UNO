@@ -13,11 +13,29 @@ export interface QuickEmoteOption {
 }
 
 export const QUICK_EMOTES: readonly QuickEmoteOption[] = [
-  { id: 'nice', label: 'Nice!', bg: '#00a86b', fg: '#ffffff', accent: '#ffd45a' },
+  {
+    id: 'nice',
+    label: 'Nice!',
+    bg: '#00a86b',
+    fg: '#ffffff',
+    accent: '#ffd45a',
+  },
   { id: 'uno', label: 'UNO?', bg: '#df254b', fg: '#ffffff', accent: '#ffd45a' },
   { id: 'oof', label: 'Oof', bg: '#ff5a36', fg: '#ffffff', accent: '#fff7e7' },
-  { id: 'hurry', label: 'Your move', bg: '#ffd45a', fg: '#261800', accent: '#ff5a36' },
-  { id: 'oops', label: 'Oops', bg: '#8b5cf6', fg: '#ffffff', accent: '#ffd45a' },
+  {
+    id: 'hurry',
+    label: 'Your move',
+    bg: '#ffd45a',
+    fg: '#261800',
+    accent: '#ff5a36',
+  },
+  {
+    id: 'oops',
+    label: 'Oops',
+    bg: '#8b5cf6',
+    fg: '#ffffff',
+    accent: '#ffd45a',
+  },
   { id: 'gg', label: 'GG', bg: '#0ea5e9', fg: '#ffffff', accent: '#ffd45a' },
 ];
 

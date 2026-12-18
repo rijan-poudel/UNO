@@ -132,7 +132,9 @@
 }
 :global(.game-main) .seat .label:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px #ffd02c, 0 8px 18px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 0 0 3px #ffd02c,
+    0 8px 18px rgba(0, 0, 0, 0.35);
 }
 :global(.game-main) .seat .label:global(.catch-seat):active {
   transform: scale(0.96);

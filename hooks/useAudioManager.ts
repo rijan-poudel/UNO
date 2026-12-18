@@ -113,7 +113,11 @@ function syncMusic(): void {
 function unlock() {
   primeTableAudioFromUserGesture();
   const settings = getAudioSettings();
-  if (!settings.muted && settings.musicVolume > 0 && typeof Audio !== "undefined") {
+  if (
+    !settings.muted &&
+    settings.musicVolume > 0 &&
+    typeof Audio !== "undefined"
+  ) {
     const el = getMusicElement();
     if (el.readyState === 0) el.load?.();
   }

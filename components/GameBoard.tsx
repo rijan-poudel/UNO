@@ -610,13 +610,13 @@ export default function GameBoard({
     : undefined;
   const showMoveHint = Boolean(
     (online && !online.connected) ||
-      blockedReason ||
-      (selectedCard && previewHint && !canPlaySelected),
+    blockedReason ||
+    (selectedCard && previewHint && !canPlaySelected),
   );
   const moveHint =
     online && !online.connected
       ? "Reconnecting. Your hand is safe."
-      : blockedReason ?? "";
+      : (blockedReason ?? "");
   return (
     <div
       className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""}`}
@@ -1136,7 +1136,9 @@ export default function GameBoard({
                       {selectedCard && selectedLabel && (
                         <strong>{selectedLabel}</strong>
                       )}
-                      <small>{moveHint || previewHint?.description || ""}</small>
+                      <small>
+                        {moveHint || previewHint?.description || ""}
+                      </small>
                     </span>
                     {selectedCard && (
                       <button

@@ -118,7 +118,8 @@ export interface SeatEmote {
   playerName: string;
 }
 
-export type ServerConnectionStatus = 'idle' | 'waking' | 'ready' | 'unavailable';
+export type ServerConnectionStatus =
+  'idle' | 'waking' | 'ready' | 'unavailable';
 
 interface FeedState {
   room: RoomSnapshot | null;
@@ -1505,7 +1506,13 @@ export function useUnoOnlineGame() {
   }, [sendAction]);
 
   const pass = useCallback(() => {
-    if (!isLocalTurn || !state.drawnThisTurn || !game || game.pendingDraw > 0 || game.pendingRoulette)
+    if (
+      !isLocalTurn ||
+      !state.drawnThisTurn ||
+      !game ||
+      game.pendingDraw > 0 ||
+      game.pendingRoulette
+    )
       return;
     if (autoPassTimerRef.current !== null) {
       window.clearTimeout(autoPassTimerRef.current);

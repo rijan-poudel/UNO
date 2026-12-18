@@ -2,10 +2,7 @@
 import type { QuickEmoteId } from "../types/multiplayer";
 
 export type ReactionShapeId =
-  | QuickEmoteId
-  | "celebrate"
-  | "happy"
-  | "surprised";
+  QuickEmoteId | "celebrate" | "happy" | "surprised";
 
 export default function ReactionEmblem({
   kind,
@@ -112,7 +109,14 @@ export default function ReactionEmblem({
             transform="rotate(45 12 12)"
             fill="currentColor"
           />
-          <rect x="10.9" y="7.2" width="2.2" height="5.8" rx="1.1" fill="#8B5CF6" />
+          <rect
+            x="10.9"
+            y="7.2"
+            width="2.2"
+            height="5.8"
+            rx="1.1"
+            fill="#8B5CF6"
+          />
           <circle cx="12" cy="15.5" r="1.4" fill="#FFD45A" />
         </svg>
       );
