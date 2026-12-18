@@ -1,7 +1,7 @@
 // Physical card face shared by the hand, table, and motion layer.
 "use client";
 
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 import { DRAW_AMOUNTS, UnoActionSymbol } from "./icons/UnoActionSymbol";
 import { getCardLabel } from "../types/card";
 import type { Card, CardColor, CardValue } from "../types/card";
@@ -55,7 +55,7 @@ function CardSymbol({
   return <UnoActionSymbol value={value} color={color} isCorner={corner} />;
 }
 
-export default function UnoCard({
+export default memo(function UnoCard({
   card,
   isPlayable = false,
   isSelected = false,
@@ -128,4 +128,4 @@ export default function UnoCard({
       {content}
     </div>
   );
-}
+});

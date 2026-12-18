@@ -49,6 +49,7 @@ export function useGamePresentation(
   game: GameState | null,
   localPlayerId: string | undefined,
   root: RefObject<HTMLElement | null>,
+  layoutKey?: string | number,
 ) {
   const previous = useRef<GameState | null>(null);
   const handPositions = useRef<Map<string, HandPosition>>(new Map());
@@ -515,7 +516,7 @@ export function useGamePresentation(
       else if (action.type === "declareUno") playTableChime("uno");
       else if (action.type === "callOut") playTableChime("callOut");
     }
-  });
+  }, [game, localPlayerId, root, layoutKey]);
   useEffect(() => {
     if (game?.winnerId && localPlayerId) recordRound(game, localPlayerId);
   }, [game, localPlayerId]);

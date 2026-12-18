@@ -1,5 +1,6 @@
 // Card-table layout. The engine owns turns; presentation never blocks an action.
 "use client";
+import dynamic from "next/dynamic";
 import {
   useCallback,
   useEffect,
@@ -72,7 +73,9 @@ import {
 import ColorPicker from "./ColorPicker";
 import ChoiceDialog from "./ChoiceDialog";
 import Modal from "./Modal";
-import HowToPlayModal from "./HowToPlayModal";
+const HowToPlayModal = dynamic(() => import("./HowToPlayModal"), {
+  loading: () => null,
+});
 import { UnoWordmark } from "./ui/PageChrome";
 import { NoMercyIcon } from "./icons/NoMercyIcons";
 export type GameApi =
@@ -199,10 +202,12 @@ export default function GameBoard({
   const [pendingAction, setPendingAction] = useState(false);
   const pendingRef = useRef(false);
   const actionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [handFit, setHandFit] = useState({ overlap: -36, crop: 0 });
   const { rememberOrigin, takeCard } = useGamePresentation(
     game,
     localPlayer?.id,
     root,
+    `${sort}:${handFit.overlap}:${handFit.crop}`,
   );
   const online = "room" in api ? api : null;
   const hasWinner = Boolean(game?.winnerId);
@@ -307,7 +312,6 @@ export default function GameBoard({
     previousTarget.current = !!targetingId;
   }, [targetingId, hand]);
   // Fit by overlap only. A larger hand scrolls at the same readable card size.
-  const [handFit, setHandFit] = useState({ overlap: -36, crop: 0 });
   useLayoutEffect(() => {
     const scroller = hand.current;
     if (!scroller) return;
@@ -378,7 +382,7 @@ export default function GameBoard({
       if (actionTimeout.current) clearTimeout(actionTimeout.current);
     };
   }, []);
-  function act(action: () => void) {
+  const act = useCallback((action: () => void) => {
     if (pendingRef.current) return;
     primeTableAudioFromUserGesture();
     pendingRef.current = true;
@@ -389,7 +393,7 @@ export default function GameBoard({
       pendingRef.current = false;
       setPendingAction(false);
     }, 1800);
-  }
+  }, []);
   const canSayUno = !!(
     game &&
     localPlayer &&
@@ -451,7 +455,20 @@ export default function GameBoard({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [
+    act,
+    api,
+    canPass,
+    canSayUno,
+    drawnThisTurn,
+    game,
+    isLocalTurn,
+    localPlayerIndex,
+    online,
+    pendingWild,
+    phonePortrait,
+    targetCard,
+  ]);
   if (!game || !localPlayer || !currentPlayer) return null;
   const winner = game.players.find((p) => p.id === game.winnerId);
   const opponents = Array.from({ length: game.players.length - 1 }, (_, i) => {

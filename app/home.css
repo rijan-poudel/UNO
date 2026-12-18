@@ -386,6 +386,22 @@
     font-size: 13px;
   }
 }
+@media (max-width: 400px) {
+  .launch-main {
+    padding: 16px;
+    gap: 18px;
+  }
+  .launch-heading h1 {
+    font-size: 80px;
+  }
+  .launch-presets button {
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .launch-onboarding {
+    padding: 10px 12px;
+  }
+}
 @media (min-width: 701px) and (min-height: 541px) and (max-height: 800px) {
   .has-saved-round .launch-heading h1 {
     font-size: 80px;
@@ -462,6 +478,22 @@
     min-height: 36px;
     font-size: 12px;
     padding: 6px 2px;
+  }
+  .launch-path-hint {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .launch-rooms-heading {
+    margin: 8px 0 4px;
+    font-size: 11px;
+  }
+  .launch-onboarding {
+    margin-top: 8px;
+    padding: 8px 10px;
+  }
+  .launch-onboarding-body {
+    margin: 2px 0 6px;
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 // A player token joins the character, name and real remaining-card count.
 "use client";
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 import type { Player } from "../types/game";
 import type { PlayerExpression } from "../lib/playerExpression";
 import PlayerAvatar from "./PlayerAvatar";
@@ -8,7 +8,7 @@ import UnoCard from "./UnoCard";
 import { NoMercyIcon } from "./icons/NoMercyIcons";
 import styles from "./OpponentSeat.module.css";
 
-export default function OpponentSeat({
+function OpponentSeat({
   player,
   active,
   expression,
@@ -136,3 +136,5 @@ export default function OpponentSeat({
     </div>
   );
 }
+
+export default memo(OpponentSeat);

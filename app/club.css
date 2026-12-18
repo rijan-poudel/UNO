@@ -31,7 +31,7 @@
   --ui-text: #fff7e7;
   --ui-muted: #c6d8f1;
   --ui-line: #46628a;
-  --ui-accent-red: #ff637c;
+  --ui-accent-red: #ff8ea0;
   --ui-accent-blue: #83afff;
   --ui-accent-green: #53dea0;
   color-scheme: dark;
@@ -47,6 +47,7 @@
   --ui-line: #adbfad;
   --ui-accent-red: #c50730;
   --ui-accent-blue: #1254b5;
+  --ui-accent-green: #00723f;
 }
 :root[data-theme="sunset"],
 :root[data-theme="sunset"] .modal,
@@ -59,6 +60,7 @@
   --ui-line: #d7b2ad;
   --ui-accent-red: #c50730;
   --ui-accent-blue: #1254b5;
+  --ui-accent-green: #00703d;
 }
 html,
 body {
