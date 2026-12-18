@@ -115,7 +115,7 @@ For a phone on the same Wi-Fi, use the network URL printed by `npm run dev`. Bot
 
 - Rooms and match results are not durable across a socket server restart. Unfinished local bot rounds are saved in the current browser; they do not sync across devices.
 - Hand privacy requires the updated socket service. Both deployment orders remain playable: the new client accepts legacy servers, and the new server sends anonymous card backs in the previous packet shape to older clients.
-- Double-play pair detection exists in the engine, but playing a pair is not implemented as an action. The interface deliberately does not offer that rule.
+- Double-play pair play (`allowDoublePlaySameNumber` / `allowDoublePlayExactMatchOnly`) is supported end-to-end across the rules engine, bots, online validation, and `CardPlayDialog`.
 - `agent/` is a separate legacy tool and remains excluded from lint/type checks.
 - The production dependency audit is clean. The lint toolchain still reports an upstream `braces` advisory; npm’s proposed force fix downgrades Next’s ESLint configuration. Do not apply that incompatible downgrade.
 

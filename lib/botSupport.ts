@@ -9,7 +9,7 @@
 import type { Card, CardColor } from '../types/card';
 import type { GameState } from '../types/game';
 import { STANDARD_COLORS } from '../types/card';
-import { getPlayableCards } from './gameRules';
+import { getCardPlayChoices, getPlayableCards } from './gameRules';
 import { getNextPlayerIndex } from './turns';
 import {
   callOutUno,
@@ -63,6 +63,7 @@ export type BotAction =
       action: 'play';
       cardId: string;
       chosenColor?: CardColor;
+      secondCardId?: string;
       targetPlayerId?: string;
     }
   | { action: 'draw' }
@@ -272,10 +273,37 @@ export function getBotMove(state: GameState, playerIndex: number): BotAction {
     }
   }
 
+  let secondCardId: string | undefined;
+  if (
+    difficulty !== 'casual' &&
+    state.rules.allowDoublePlaySameNumber &&
+    !state.drawnThisTurn &&
+    state.pendingDraw === 0
+  ) {
+    const pairChoices = getCardPlayChoices(state, playerIndex, best).filter(
+      (choice) =>
+        Boolean(choice.secondCardId) &&
+        choice.cards.length === 2 &&
+        choice.cards[0].id === best.id,
+    );
+    if (pairChoices.length > 0) {
+      const preferredColor = getBotPreferredColor(
+        player.hand.filter((card) => card.id !== best.id),
+      );
+      const ranked = [...pairChoices].sort((a, b) => {
+        const aMatches = a.cards[1].color === preferredColor ? 1 : 0;
+        const bMatches = b.cards[1].color === preferredColor ? 1 : 0;
+        return bMatches - aMatches;
+      });
+      secondCardId = ranked[0].secondCardId;
+    }
+  }
+
   return {
     action: 'play',
     cardId: best.id,
     chosenColor,
+    ...(secondCardId ? { secondCardId } : {}),
     ...(targetPlayerId ? { targetPlayerId } : {}),
   };
 }
@@ -317,6 +345,7 @@ export function playBotStep(game: GameState): GameState {
   else if (move.action === 'draw') next = drawOneCard(state, index);
   else
     next = playCard(state, index, move.cardId, move.chosenColor, {
+      secondCardId: move.secondCardId,
       targetPlayerId: move.targetPlayerId,
     });
 

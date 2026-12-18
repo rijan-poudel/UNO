@@ -346,16 +346,12 @@ assert.match(overview, /Appearance/);
 const appearance = renderToStaticMarkup(
   <SettingsModal {...settingsProps} initialTab="appearance" />,
 );
-assert.match(appearance, /aria-label="Card style"/);
-assert.match(appearance, /value="swiss" selected=""/);
-assert.match(appearance, /Swiss Minimal/);
-assert.match(appearance, /Nordic Frost/);
-assert.equal(
-  (appearance.match(/<option /g) ?? []).length,
-  2,
-  'Only the two approved card styles are offered',
+assert.match(appearance, /aria-label="Card design"/);
+assert.match(appearance, /Cut paper/);
+assert.doesNotMatch(
+  appearance,
+  /Table finish|Prism|Casino|Ring|Movement|Swiss|Nordic/,
 );
-assert.doesNotMatch(appearance, /Table finish|Prism|Casino|Ring|Movement/);
 const extendedPortrait = renderToStaticMarkup(
   <PlayerAvatar seed="portrait-check" avatarId="portrait-11" />,
 );

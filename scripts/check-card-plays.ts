@@ -17,6 +17,7 @@ import {
   savePlayerAvatar,
   subscribePlayerAvatar,
 } from '../lib/playerAvatars';
+import { getBotMove, playBotStep } from '../lib/botSupport';
 import { toGameView, toPresentationGame } from '../lib/gameView';
 import type { Card } from '../types/card';
 import type { GameState } from '../types/game';
@@ -445,6 +446,23 @@ assert.equal(
     else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 }
+// Also verify bots take advantage of matching-number pairs when Double Play is active.
+const botPairBase = holding([red8, blue8, green2]);
+const botPairState: GameState = {
+  ...botPairBase,
+  players: botPairBase.players.map((p, i) => (i === 0 ? { ...p, isBot: true } : p)),
+};
+const botMove = getBotMove(botPairState, 0);
+assert.equal(botMove.action, 'play');
+if (botMove.action === 'play') {
+  assert.equal(botMove.cardId, red8.id);
+  assert.equal(botMove.secondCardId, blue8.id);
+}
+const afterBotPair = playBotStep(botPairState);
+assert.equal(afterBotPair.players[0].hand.length, 1);
+assert.equal(afterBotPair.discardPile.at(-1)?.id, blue8.id);
+assert.equal(afterBotPair.activeColor, 'blue');
+
 console.log(
   'Either-card pairing, exact-match restrictions, blocked-move explanations, saved immutable sorting and UNO reactions passed.',
 );

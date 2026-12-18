@@ -78,7 +78,7 @@ export default function OnlineLobby(props: Props) {
   const {
     room,
     connected,
-    serverStatus = "waking",
+    serverStatus = "idle",
     wakeAttempt = 0,
     playerId,
     social,
@@ -244,7 +244,9 @@ export default function OnlineLobby(props: Props) {
           <p>
             {serverStatus === "waking"
               ? `Waking up the table server${wakeAttempt > 1 ? ` (attempt ${wakeAttempt} of 6)` : ""}… Free servers pause when idle and usually respond within 20 seconds.`
-              : "Table server is unavailable right now. Check your connection or play offline with bots."}
+              : serverStatus === "unavailable"
+                ? "Table server is unavailable right now. Check your connection or play offline with bots."
+                : "Connecting to rooms. You can play with bots while we reconnect."}
           </p>
           <div className="room-connection-actions">
             {props.onRetryConnection && (
