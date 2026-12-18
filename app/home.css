@@ -183,8 +183,11 @@
   padding: 10px 12px;
   border: 0;
   border-radius: 12px;
-  background: #235cd0;
-  color: #fff7e7;
+  background: #fff7e7;
+  color: #17345f;
+  box-shadow:
+    inset 0 -3px 0 #d8cbb0,
+    0 5px 14px #061e4c30;
   font-size: 14px;
   gap: 8px;
   transition:
@@ -194,7 +197,9 @@
 .launch-screen .launch-rooms .button.secondary:active {
   transform: scale(0.97);
 }
-.launch-screen :focus-visible {
+.launch-screen :focus-visible,
+.launch-screen .button.primary.launch-primary:focus-visible,
+.launch-screen .launch-rooms .button.secondary:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px #ffd02c;
 }
@@ -202,9 +207,8 @@
   .launch-screen .button.primary.launch-primary:hover:not(:disabled) {
     background: #ffdc36;
   }
-  .launch-screen .launch-rooms .button.secondary:hover:not(:disabled),
-  .launch-text-action:hover {
-    background: #2d6ae6;
+  .launch-screen .launch-rooms .button.secondary:hover:not(:disabled) {
+    background: #ffffff;
   }
   .launch-presets button:hover:not([aria-pressed="true"]) {
     background: #ffffff14;
