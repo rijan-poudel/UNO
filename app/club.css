@@ -202,11 +202,7 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   padding-bottom: max(12px, env(safe-area-inset-bottom));
-  background: radial-gradient(
-    ellipse at 50% 20%,
-    var(--stage-light, #1d56a3),
-    var(--stage, #123d86) 80%
-  );
+  background: var(--stage, #154ab8);
 }
 .setup-page > .app-header {
   flex-shrink: 0;

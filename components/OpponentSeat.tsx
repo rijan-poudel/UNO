@@ -1,8 +1,9 @@
-// A player token joins the character, name and real remaining-card count.
+// A player token joins the character, name and live UNO status with a distinct player color.
 "use client";
 import { memo, type CSSProperties } from "react";
 import type { Player } from "../types/game";
 import type { PlayerExpression } from "../lib/playerExpression";
+import { getPlayerColor } from "../lib/playerColors";
 import PlayerAvatar from "./PlayerAvatar";
 import UnoCard from "./UnoCard";
 import { NoMercyIcon } from "./icons/NoMercyIcons";
@@ -10,6 +11,7 @@ import styles from "./OpponentSeat.module.css";
 
 function OpponentSeat({
   player,
+  playerIndex = 0,
   active,
   expression,
   position,
@@ -22,6 +24,7 @@ function OpponentSeat({
   targetAction,
 }: {
   player: Player;
+  playerIndex?: number;
   active: boolean;
   expression: PlayerExpression;
   position: string;
@@ -36,6 +39,7 @@ function OpponentSeat({
   const selectable = !!onTarget || canCatch;
   const SeatLabel = selectable ? "button" : "div";
   const count = player.hand.length;
+  const theme = getPlayerColor(playerIndex);
   const isDanger =
     mercyLimit > 0 && count >= mercyLimit - 5 && !player.eliminated;
   const isWarning =
@@ -52,10 +56,19 @@ function OpponentSeat({
         : player.saidUno && count === 1
           ? "UNO!"
           : null;
+  const showDetails = Boolean(status || isDanger || onTarget);
   return (
     <div
       className={`${styles.seat} ${player.eliminated ? "eliminated-seat" : ""} opponent ${position} ${active ? "active-seat" : ""} ${count === 1 ? "last-card-seat" : ""} ${isDanger ? "seat-mercy-danger" : ""}`}
       data-seat={player.id}
+      style={
+        {
+          "--seat-bg": theme.bg,
+          "--seat-accent": theme.accent,
+          "--seat-text": theme.text,
+          "--seat-muted": theme.muted,
+        } as CSSProperties
+      }
     >
       {emote && (
         <span
@@ -91,41 +104,58 @@ function OpponentSeat({
         type={selectable ? "button" : undefined}
         onClick={onTarget ?? (canCatch ? onCatch : undefined)}
         data-target={onTarget ? player.id : undefined}
+        title={`${player.name} · ${count} ${count === 1 ? "card" : "cards"}`}
         aria-label={
           onTarget
             ? `${targetAction} ${player.name}, ${count} cards`
             : canCatch
               ? `Catch ${player.name}’s missed UNO`
-              : undefined
+              : `${player.name}, ${count} ${count === 1 ? "card" : "cards"}${status ? `, ${status}` : ""}`
         }
       >
         <PlayerAvatar
           seed={player.id}
           avatarId={player.avatarId}
+          name={player.name}
+          bgColor={theme.bg}
           isBot={player.isBot}
           expression={offline ? "neutral" : expression}
         />
         <span className={styles.name}>
           <strong title={player.name}>{player.name}</strong>
-          <span className={styles.details}>
-            <span
-              className={`${styles.count} ${isDanger ? "mercy-count-danger" : isWarning ? "mercy-count-warning" : ""}`}
-              role="img"
-              aria-label={`${count} ${count === 1 ? "card" : "cards"}${isDanger ? " (Mercy Danger)" : ""}`}
-              data-count={count}
-            >
-              <span aria-hidden="true" className="mercy-count-inner">
-                {isDanger && (
-                  <NoMercyIcon size={12} className="mercy-seat-flame" />
-                )}
-                {count}
-                <span className={styles.countUnit}>
-                  {count === 1 ? " card" : " cards"}
+          <span
+            className={`${styles.details} ${showDetails ? "" : "sr-only"}`}
+            data-count={count}
+          >
+            {(isDanger || onTarget) && (
+              <span
+                className={`${styles.count} ${isDanger ? "mercy-count-danger" : isWarning ? "mercy-count-warning" : ""}`}
+                role="img"
+                aria-label={`${count} ${count === 1 ? "card" : "cards"}${isDanger ? " (Mercy Danger)" : ""}`}
+                data-count={count}
+              >
+                <span aria-hidden="true" className="mercy-count-inner">
+                  {isDanger && (
+                    <NoMercyIcon size={12} className="mercy-seat-flame" />
+                  )}
+                  {count}
+                  <span className={styles.countUnit}>
+                    {count === 1 ? " card" : " cards"}
+                  </span>
                 </span>
               </span>
-            </span>
+            )}
             {status && (
-              <small aria-label={offline ? "Reconnecting" : undefined}>
+              <small
+                className={
+                  status === "UNO!"
+                    ? styles.unoBadge
+                    : status === "Catch!"
+                      ? styles.catchBadge
+                      : undefined
+                }
+                aria-label={offline ? "Reconnecting" : undefined}
+              >
                 {status}
               </small>
             )}

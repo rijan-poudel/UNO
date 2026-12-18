@@ -18,7 +18,6 @@ import GameSetup from "../components/GameSetup";
 import HomeScreen from "../components/home/HomeScreen";
 import OnlineLobby from "../components/OnlineLobby";
 import AppHeader from "../components/AppHeader";
-import ProfileMenu from "../components/ProfileMenu";
 import InvitationNotifications from "../components/InvitationNotifications";
 import ChoiceDialog from "../components/ChoiceDialog";
 import type { SettingsSection } from "../components/SettingsModal";
@@ -333,7 +332,7 @@ export default function Home() {
       <>
         <GameBoard
           gameApi={api}
-          profileMenu={<ProfileMenu {...profileMenuProps} />}
+          profileMenuProps={profileMenuProps}
           onReset={() => {
             api.resetGame();
             setMode("computer");

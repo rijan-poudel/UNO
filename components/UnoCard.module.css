@@ -10,7 +10,7 @@
   --print-paper: #fffaf0;
   background: var(--card-ground);
   color: var(--card-ink);
-  border: 1px solid #ffffff24;
+  border: 0;
   border-radius: calc(9px * var(--card-scale, 1));
   box-shadow: var(--card-elevation);
   backface-visibility: hidden;

@@ -99,8 +99,8 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid var(--ui-accent-blue);
-  outline-offset: 4px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ui-accent-blue);
 }
 button {
   color: inherit;
@@ -627,8 +627,8 @@ input[type="range"] {
   background: #fffaf1;
 }
 .preference-row input:focus-visible + .switch-track {
-  outline: 3px solid var(--ui-accent-blue);
-  outline-offset: 4px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ui-accent-blue);
 }
 .volume-row {
   display: grid;
@@ -1075,8 +1075,8 @@ input[type="range"] {
   transform: rotate(180deg);
 }
 .milestone-collection summary:focus-visible {
-  outline: 2px solid var(--ui-accent-red);
-  outline-offset: 4px;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ui-accent-red);
   border-radius: 4px;
 }
 .collection-fan {

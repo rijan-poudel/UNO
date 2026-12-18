@@ -47,18 +47,18 @@ body {
   --ui-table-muted: #b1bfd2;
   --turn-accent: #d8ed82;
   min-height: 100dvh;
-  background: radial-gradient(ellipse at 50% 25%, #23332e 0, #101c1c 70%);
+  background: #154ab8;
   color: var(--ui-text);
   color-scheme: dark;
   overflow: clip;
 }
 .game-page ::selection {
-  background: #d8ed82;
+  background: #ffd02c;
   color: #172130;
 }
 .game-page :focus-visible {
-  outline: 2px solid #d8ed82;
-  outline-offset: 5px;
+  outline: none;
+  box-shadow: 0 0 0 3px #ffd02c;
 }
 .game-header {
   height: 68px;

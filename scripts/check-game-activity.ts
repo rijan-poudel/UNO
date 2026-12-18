@@ -1,6 +1,9 @@
 // Activity copy must describe public game actions without internal card values.
 import assert from 'node:assert/strict';
-import { describeGameAction } from '../lib/gameActivity';
+import {
+  describeGameAction,
+  parseActivitySegments,
+} from '../lib/gameActivity';
 import type { LastAction } from '../types/game';
 
 const players = [
@@ -40,5 +43,18 @@ assert.equal(
 assert.equal(
   describe({ type: 'draw', playerId: 'missing', count: 2 }),
   'A player drew 2 cards',
+);
+const segments = parseActivitySegments(pair, players);
+assert.ok(
+  segments.some((s) => s.kind === 'player' && s.playerIndex === 0),
+  'Player segments carry seat index for distinct coloring',
+);
+assert.ok(
+  segments.some((s) => s.kind === 'cardColor' && s.color === 'red'),
+  'Card segments carry card color for color coding',
+);
+assert.ok(
+  segments.some((s) => s.kind === 'uno'),
+  'UNO declarations are highlighted',
 );
 console.log('Readable shared game activity passed.');

@@ -52,17 +52,17 @@ export default function CutPaperArt({ card, faceDown }: { card: Card; faceDown: 
   const simpleWildDraw = value === "wild4" || value === "wildDraw6" || value === "wildDraw10";
   const corners = (
     <>
-      {wild && <rect x="6" y="7" width={index.length > 2 ? 37 : 24} height="16" rx="3" fill={DARK} />}
-      <InkText x={9} y={19} size={wild ? (index.length > 2 ? 9 : 10) : (index.length > 2 ? 9 : 14)} fill={ink}>{index}</InkText>
+      {wild && <rect x="6" y="7" width={index.length > 2 ? 38 : 26} height="17" rx="3" fill={DARK} />}
+      <InkText x={9} y={20} size={wild ? (index.length > 2 ? 9.5 : 11) : (index.length > 2 ? 10 : 16)} fill={ink}>{index}</InkText>
       {!wild && <Mark mark={printed.mark} ink={ink} />}
-      {(value === "6" || value === "9") && <path d="M9 21H17" stroke={ink} strokeWidth="1.2" />}
+      {(value === "6" || value === "9") && <path d="M9 22H18" stroke={ink} strokeWidth="1.3" />}
     </>
   );
   let center: ReactNode;
   if (number) center = (
     <g transform="rotate(-9 40 65)">
-      <InkText x={40} y={91} size={76} fill={ground} centered>{value}</InkText>
-      {(value === "6" || value === "9") && <path d="M29 96H51" stroke={ground} strokeWidth="2" />}
+      <InkText x={40} y={93} size={82} fill={ground} centered>{value}</InkText>
+      {(value === "6" || value === "9") && <path d="M28 98H52" stroke={ground} strokeWidth="2.2" />}
     </g>
   );
   else if (value === "skip") center = <><circle cx="40" cy="66" r="21" fill="none" stroke={ground} strokeWidth="8" /><path d="M26 81 54 51" stroke={ground} strokeWidth="8" /></>;
@@ -82,11 +82,41 @@ export default function CutPaperArt({ card, faceDown }: { card: Card; faceDown: 
         <clipPath id={`${id}-clip`}><rect width="80" height="130" rx="9" /></clipPath>
       </defs>
       <g clipPath={`url(#${id}-clip)`}>
-        <rect width="80" height="130" rx="9" fill={wild || faceDown ? PAPER : ground} />
-        {wild || faceDown ? <>
-          <rect x="3" y="3" width="74" height="124" rx="6" fill={DARK} />
-          {COLORS.map((color,i) => <path key={color} d="M40 65 L10 30 L8 12 L26 14Z" fill={color} transform={`rotate(${(faceDown ? -30 : 14) + i * 90} 40 65)`} />)}
-          {faceDown ? <><path d="M24 44 44 38 58 54 54 84 32 92 22 68Z" fill={PAPER} stroke={DARK} strokeWidth="2" transform="rotate(8 40 65)" /><circle cx="40" cy="65" r="4" fill={DARK} /></> : <path d="M12 40 28 30 62 33 69 56 66 92 30 100 14 84Z" fill={PAPER} stroke={DARK} strokeWidth="2" />}
+        <rect width="80" height="130" rx="9" fill={faceDown ? "#171A24" : wild ? PAPER : ground} />
+        {faceDown ? (
+          <>
+            {/* Wobbly cut-paper art back: bright layered organic shapes, zero text, zero outlines, zero gradients */}
+            <path d="M-6 -4 C24 -8 46 8 36 30 C28 48 6 42 -6 56 Z" fill="#FF5A36" />
+            <path d="M86 134 C56 138 36 120 44 98 C52 78 74 86 86 70 Z" fill="#29A8FF" />
+            <path d="M52 -6 C68 6 84 18 84 44 C66 40 54 24 46 8 Z" fill="#18C97E" />
+            <path d="M-6 82 C14 82 26 98 30 134 L-6 134 Z" fill="#FFD02C" />
+            <path
+              d="M17 44 C28 28 54 29 63 45 C71 59 64 88 49 97 C34 106 16 95 14 76 C12 61 10 54 17 44 Z"
+              fill="#FFF7E7"
+            />
+            <path
+              d="M27 52 C35 42 52 46 53 59 C54 71 42 84 31 80 C21 76 20 61 27 52 Z"
+              fill="#FF5A36"
+            />
+            <path
+              d="M35 55 C44 48 56 58 51 69 C47 78 34 76 32 67 C30 61 31 58 35 55 Z"
+              fill="#FFD02C"
+            />
+            <circle cx="24" cy="36" r="4.5" fill="#18C97E" />
+            <circle cx="57" cy="92" r="5" fill="#FF4D6D" />
+            <circle cx="58" cy="38" r="3" fill="#29A8FF" />
+            <circle cx="22" cy="94" r="3.2" fill="#00C2C7" />
+          </>
+        ) : wild ? <>
+          {/* Consistent wobbly cut-paper art behind the center patch on Wild card fronts */}
+          <rect width="80" height="130" rx="9" fill="#171A24" />
+          <path d="M-6 -4 C24 -8 46 8 36 30 C28 48 6 42 -6 56 Z" fill="#FF5A36" />
+          <path d="M86 134 C56 138 36 120 44 98 C52 78 74 86 86 70 Z" fill="#29A8FF" />
+          <path d="M52 -6 C68 6 84 18 84 44 C66 40 54 24 46 8 Z" fill="#18C97E" />
+          <path d="M-6 82 C14 82 26 98 30 134 L-6 134 Z" fill="#FFD02C" />
+          <circle cx="20" cy="36" r="4" fill="#18C97E" />
+          <circle cx="60" cy="94" r="4.5" fill="#FF4D6D" />
+          <path d="M12 40 28 30 62 33 69 56 66 92 30 100 14 84Z" fill={PAPER} />
         </> : <>
           <path d="M0 94 80 34V121Q80 130 70 130H10Q0 130 0 120Z" fill="#000" opacity=".13" />
           <path d="M0 105 80 45V130H0Z" fill={`url(#${id})`} />

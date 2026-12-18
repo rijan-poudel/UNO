@@ -250,7 +250,7 @@ export default function SettingsModal({
   const savedName = useSyncExternalStore(
     subscribePlayerName,
     getPlayerName,
-    () => "You",
+    () => "Player",
   );
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const name = nameDraft ?? savedName;

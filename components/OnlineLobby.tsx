@@ -107,7 +107,7 @@ export default function OnlineLobby(props: Props) {
   const name = useSyncExternalStore(
     subscribePlayerName,
     getPlayerName,
-    () => "You",
+    () => "Player",
   );
   const roomStatus = !connected
     ? "Reconnecting to your room…"

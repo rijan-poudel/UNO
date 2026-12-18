@@ -685,7 +685,8 @@ try {
   assert.equal(notifications, 1, 'Unmounted views stop listening');
   savedNames.set('uno.local.playerNames', '{broken');
   assert.deepEqual(getSavedPlayerNames(), ['Sam', 'Cleo', 'Jules']);
-  assert.equal(savePlayerName(' '), 'You');
+  const blankReset = savePlayerName(' ');
+  assert.ok(blankReset.length > 0 && blankReset !== 'You');
   assert.equal(savePlayerName('x'.repeat(30)).length, 18);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,

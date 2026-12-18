@@ -71,6 +71,5 @@ const played = {
     card: { id: 'reverse', color: 'red' as const, value: 'reverse' as const },
   },
 };
-assert.match(cue(played, 1), /Cleo played red Reverse/);
-assert.match(cue(played, 1), /class="game-feedback"/);
-assert.doesNotMatch(cue(base), /class="game-feedback"/);
+assert.doesNotMatch(cue(played, 1), /class="game-feedback"/);
+assert.match(cue(played, 1), /--active-player-bg:/);

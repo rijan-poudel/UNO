@@ -357,7 +357,11 @@ export function useUnoOnlineGame() {
           'room:join',
           {
             roomId: saved.roomId,
-            playerName: getPlayerName(saved.playerName || 'You'),
+            playerName: getPlayerName(
+              saved.playerName && saved.playerName !== 'You'
+                ? saved.playerName
+                : undefined,
+            ),
             deviceId,
             ...(saved.reconnectToken
               ? { reconnectToken: saved.reconnectToken }
@@ -662,7 +666,7 @@ export function useUnoOnlineGame() {
       roomId: state.room.roomId,
       playerName:
         state.room.players.find((p) => p.playerId === state.playerId)?.name ??
-        'You',
+        getPlayerName(),
       ...(reconnectTokenRef.current
         ? { reconnectToken: reconnectTokenRef.current }
         : {}),

@@ -78,16 +78,9 @@
   justify-content: space-between;
   padding: 10px 12px;
   border-radius: 14px;
-  background: radial-gradient(
-    ellipse 120% 80% at 50% 35%,
-    #1d5ca8 0%,
-    #123d86 60%,
-    #0a2658 100%
-  );
-  border: 1.5px solid #2365b8;
-  box-shadow:
-    inset 0 2px 14px #04122d90,
-    0 8px 24px #02071840;
+  background: #154ab8;
+  border: 0;
+  box-shadow: 0 8px 24px #02071840;
   color: #ffffff;
   position: relative;
   overflow: hidden;

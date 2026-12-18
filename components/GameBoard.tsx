@@ -13,20 +13,15 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Check,
-  HelpCircle,
-  Menu,
   MessageSquare,
+  Play,
+  SkipForward,
   Smartphone,
   RotateCw,
-  Layers,
-  Trophy,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -39,18 +34,16 @@ import {
   getCardPlayChoices,
   getCardPlayHint,
   getCardPlayBlockReason,
-  getStackResponseLabel,
 } from "../lib/gameRules";
 import type { PlayOptions } from "../lib/gameActions";
 import { describeGameAction } from "../lib/gameActivity";
 import { getPlayedCards } from "../lib/cardMotion";
 import { getHandSort, saveHandSort, sortHand } from "../lib/handSorting";
-import { getNextPlayerIndex } from "../lib/turns";
 import { getHandOverlap, getHandCropMargin } from "../lib/handLayout";
 import CardPlayDialog from "./CardPlayDialog";
 import { getTableMood } from "../lib/rulePresets";
-import { getBotDifficultyLabel } from "../lib/botSupport";
 import TurnCue from "./TurnCue";
+import ActivityFeed from "./ActivityFeed";
 import { getPlayerExpression } from "../lib/playerExpression";
 import { getAudioSettings, setAudioSettings } from "../lib/audioSettings";
 import { usePhonePortrait } from "../hooks/usePhonePortrait";
@@ -58,7 +51,6 @@ import { useGamePresentation } from "../hooks/useGamePresentation";
 import { useHandNavigation } from "../hooks/useHandNavigation";
 import RematchStatus from "./RematchStatus";
 import RoundSummary from "./RoundSummary";
-import TableScoreCard from "./TableScoreCard";
 import OpponentSeat from "./OpponentSeat";
 import { VictoryBurst } from "./GameFeedback";
 import TableDirection from "./TableDirection";
@@ -72,6 +64,7 @@ import {
 } from "../lib/tableChimes";
 import ColorPicker from "./ColorPicker";
 import ChoiceDialog from "./ChoiceDialog";
+import ProfileMenu, { type ProfileMenuProps } from "./ProfileMenu";
 import Modal from "./Modal";
 const HowToPlayModal = dynamic(() => import("./HowToPlayModal"), {
   loading: () => null,
@@ -81,7 +74,8 @@ import { NoMercyIcon } from "./icons/NoMercyIcons";
 export type GameApi =
   ReturnType<typeof useUnoGame> | ReturnType<typeof useUnoOnlineGame>;
 interface Props {
-  profileMenu: ReactNode;
+  profileMenuProps?: ProfileMenuProps;
+  profileMenu?: ReactNode;
   gameApi: GameApi;
   onReset: () => void;
   onDealAgain: () => boolean | Promise<boolean>;
@@ -126,6 +120,7 @@ export default function GameBoard({
   gameApi: api,
   onReset,
   onDealAgain,
+  profileMenuProps,
   profileMenu,
 }: Props) {
   const {
@@ -147,30 +142,27 @@ export default function GameBoard({
   } | null>(null);
   const targetOrigin = useRef<HTMLElement | null>(null);
   const [exit, setExit] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
   const [history, setHistory] = useState(false);
-  const tableDialogOpen = menu || help || history || exit;
+  const [seenLogHead, setSeenLogHead] = useState<string | null>(null);
+  const tableDialogOpen = help || exit;
   useEffect(() => {
     if (!tableDialogOpen) return;
     const board = root.current;
     return () => {
       queueMicrotask(() => {
-        // Menu destinations replace their opener, so native focus return needs a fallback.
         if (
           board?.isConnected &&
           document.activeElement === document.body &&
           !document.querySelector("dialog[open]")
         )
           board
-            .querySelector<HTMLButtonElement>(".game-menu-trigger")
+            .querySelector<HTMLButtonElement>(".profile-menu-trigger")
             ?.focus({ preventScroll: true });
       });
     };
   }, [tableDialogOpen]);
   const [sort, setSort] = useState(getHandSort);
-  const [copiedRoomCode, setCopiedRoomCode] = useState(false);
-  const [manualRoomCode, setManualRoomCode] = useState(false);
   const [startingRematch, setStartingRematch] = useState(false);
   const [returningToLobby, setReturningToLobby] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
@@ -192,7 +184,6 @@ export default function GameBoard({
     getTableAudioStatus,
     () => "locked" as const,
   );
-  const soundIntent = useRef<"enable" | "mute" | null>(null);
   const [inspectedId, setInspectedId] = useState<string | null>(null);
   const [previewedId, setPreviewedId] = useState<string | null>(null);
   const [playChoice, setPlayChoice] = useState<{
@@ -456,10 +447,6 @@ export default function GameBoard({
         primeTableAudioFromUserGesture();
         api.sayUno(localPlayerIndex);
       }
-      if (event.key.toLowerCase() === "m") {
-        event.preventDefault();
-        setMenu(true);
-      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -543,7 +530,6 @@ export default function GameBoard({
               ? "Your move."
               : "No match? Take a card."
         : `${currentPlayer.name}’s turn`;
-  const stackResponse = getStackResponseLabel(game);
   const commitCard = (card: Card, options: PlayOptions = {}) => {
     if (
       !options.targetPlayerId &&
@@ -605,46 +591,18 @@ export default function GameBoard({
     !winner &&
     (!online || online.connected);
   const selectedLabel = selectedCard ? cardLabel(selectedCard) : "";
-  const drawnCard =
-    game.lastAction.type === "draw" &&
-    game.lastAction.playerId === localPlayer.id &&
-    game.lastAction.count === 1
-      ? localPlayer.hand.at(-1)
-      : null;
-
   const blockedReason = selectedCard
     ? getCardPlayBlockReason(game, localPlayerIndex, selectedCard)
     : undefined;
+  const showMoveHint = Boolean(
+    (online && !online.connected) ||
+      blockedReason ||
+      (previewHint && !isLocalTurn && !canPlaySelected),
+  );
   const moveHint =
     online && !online.connected
       ? "Reconnecting. Your hand is safe."
-      : pendingWild
-        ? "Choose a color to finish your move."
-        : pendingAction
-          ? "Making your move…"
-          : blockedReason
-            ? blockedReason
-            : canPlaySelected
-              ? isLocalTurn
-                ? "Ready to play. You can also drag it onto the table."
-                : "Exact match. Play now to jump in."
-              : !isLocalTurn
-                ? ""
-                : drawnThisTurn
-                  ? playable.length
-                    ? drawnCard
-                      ? `Drew ${cardLabel(drawnCard)}. Play a match or pass.`
-                      : "Play a matching card, or pass to end your turn."
-                    : "No match. Passing…"
-                  : selectedCard
-                    ? `Match ${activeColor}${top?.color !== "wild" && top ? ` or ${VALUES[top.value] ?? top.value}` : ""}, or play a wild.`
-                    : game.pendingDraw
-                      ? playable.length
-                        ? `Stack ${stackResponse ?? "a matching draw card"}, or draw ${game.pendingDraw} total.`
-                        : `Draw ${game.pendingDraw} to take the penalty.`
-                      : playable.length
-                        ? ""
-                        : "No matching card. Draw to keep the round moving.";
+      : blockedReason ?? "";
   return (
     <div
       className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""}`}
@@ -757,16 +715,40 @@ export default function GameBoard({
               )}
             </div>
           )}
-          {profileMenu}
-          <button
-            className="icon-button game-menu-trigger"
-            aria-label="Game menu"
-            aria-keyshortcuts="M"
-            title="Game menu (M)"
-            onClick={() => setMenu(true)}
-          >
-            <Menu size={24} strokeWidth={2.8} aria-hidden="true" />
-          </button>
+          {profileMenuProps ? (
+            <ProfileMenu
+              {...profileMenuProps}
+              tableMenu={{
+                roomCode: online?.room?.roomId,
+                soundOn,
+                audioReady: audioStatus === "ready",
+                onToggleSound: (intent) => {
+                  if (intent === "mute") setAudioSettings({ muted: true });
+                  else {
+                    const settings = getAudioSettings();
+                    setAudioSettings({
+                      muted: false,
+                      chimesEnabled: true,
+                      sfxVolume: settings.sfxVolume || 0.65,
+                    });
+                    primeTableAudioFromUserGesture();
+                    playTableChime("cardPlay");
+                  }
+                },
+                emotesMuted: online ? online.emotesMuted : undefined,
+                onToggleEmotesMuted: online?.toggleEmotesMuted,
+                sort,
+                onSortChange: (order) => {
+                  setSort(order);
+                  saveHandSort(order);
+                },
+                onHowToPlay: () => setHelp(true),
+                onLeaveTable: () => setExit(true),
+              }}
+            />
+          ) : (
+            profileMenu
+          )}
         </div>
       </header>
       {online && !online.connected && (
@@ -797,6 +779,7 @@ export default function GameBoard({
             <OpponentSeat
               key={player.id}
               player={player}
+              playerIndex={index}
               mercyLimit={game.rules.eliminationHandLimit}
               emote={online?.activeEmotes[player.id]}
               targetAction={
@@ -945,6 +928,29 @@ export default function GameBoard({
                 : `Active color: ${activeColor}`}
             </span>
           </div>
+          <ActivityFeed
+            open={history}
+            onToggle={() => {
+              setHistory((wasOpen) => {
+                const next = !wasOpen;
+                setSeenLogHead(api.log[0] ?? null);
+                return next;
+              });
+            }}
+            onClose={() => {
+              setHistory(false);
+              setSeenLogHead(api.log[0] ?? null);
+            }}
+            log={api.log}
+            game={game}
+            localPlayerId={localPlayer.id}
+            hasUnread={
+              !history &&
+              api.log.length > 0 &&
+              api.log[0] !== seenLogHead &&
+              api.log[0] !== "Game started!"
+            }
+          />
         </section>
         <section
           className={`hand-section ${isLocalTurn ? "your-turn" : ""} ${canPass || canPlaySelected ? "has-hand-actions" : ""}`}
@@ -993,7 +999,7 @@ export default function GameBoard({
                         aria-keyshortcuts="P"
                         onClick={() => act(api.pass)}
                       >
-                        Pass <ArrowRight size={18} />
+                        Pass <SkipForward size={16} />
                       </button>
                     ) : null)}
                   {canPlaySelected && (
@@ -1010,7 +1016,7 @@ export default function GameBoard({
                       <span className="play-card-label">
                         Play {selectedLabel}
                       </span>
-                      <ArrowRight size={18} />
+                      <Play size={15} fill="currentColor" />
                     </button>
                   )}
                 </div>
@@ -1052,14 +1058,15 @@ export default function GameBoard({
             />
             <div className="move-dock">
               <div
-                className={`move-hint ${selectedCard || (online && !online.connected) ? "" : "sr-only"}`}
+                className={`move-hint ${showMoveHint ? "" : "sr-only"}`}
                 role="status"
               >
-                {selectedCard && !previewHint && (
-                  <strong className="inspected-label">{selectedLabel}</strong>
-                )}
-                <span>{previewHint?.description ?? moveHint}</span>
-                {selectedCard && (
+                <span>
+                  {showMoveHint
+                    ? (moveHint || previewHint?.description || "")
+                    : ""}
+                </span>
+                {showMoveHint && selectedCard && (
                   <button
                     className="inspection-dismiss"
                     aria-label="Clear card inspection"
@@ -1235,184 +1242,6 @@ export default function GameBoard({
           ]}
         />
       )}
-      {menu && (
-        <Modal
-          title="Your table."
-          onClose={() => setMenu(false)}
-          className="game-menu-modal"
-        >
-          <div className="game-menu-context">
-            <p className="game-turn-order">
-              Turn order:{" "}
-              {game.direction === 1 ? "clockwise" : "counterclockwise"}. Next:{" "}
-              {game.players[getNextPlayerIndex(game)].name}.
-              {game.players.some((player) => player.isBot) &&
-                ` ${getBotDifficultyLabel(game.rules.botDifficulty)} bots.`}
-            </p>
-            {online?.room && (
-              <div className="menu-room-code-group">
-                <button
-                  className="text-button room-code-control"
-                  onClick={async () => {
-                    const roomCode = online.room?.roomId;
-                    if (!roomCode) return;
-                    try {
-                      await navigator.clipboard.writeText(roomCode);
-                      toast.success("Room code copied.");
-                      setCopiedRoomCode(true);
-                      setManualRoomCode(false);
-                      setTimeout(() => setCopiedRoomCode(false), 2000);
-                    } catch {
-                      toast.error("Couldn’t copy room code automatically.");
-                      setManualRoomCode(true);
-                    }
-                  }}
-                >
-                  {copiedRoomCode
-                    ? `Copied: ${online.room.roomId}`
-                    : `Copy room code: ${online.room.roomId}`}
-                </button>
-                {manualRoomCode && (
-                  <div
-                    className="manual-copy-box"
-                    role="region"
-                    aria-label="Manual copy room code"
-                  >
-                    <span className="manual-copy-hint">
-                      Select and copy room code:
-                    </span>
-                    <input
-                      type="text"
-                      readOnly
-                      value={online.room.roomId}
-                      aria-label="Room code"
-                      autoFocus
-                      onFocus={(e) => e.target.select()}
-                      className="manual-copy-input"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="game-menu">
-            <button
-              className="game-sound-control"
-              aria-label={
-                soundOn && audioStatus === "ready"
-                  ? "Turn sound off"
-                  : "Enable sound"
-              }
-              aria-pressed={soundOn && audioStatus === "ready"}
-              onPointerDown={() => {
-                soundIntent.current =
-                  soundOn && audioStatus === "ready" ? "mute" : "enable";
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ")
-                  soundIntent.current =
-                    soundOn && audioStatus === "ready" ? "mute" : "enable";
-              }}
-              onClick={() => {
-                const intent =
-                  soundIntent.current ??
-                  (soundOn && audioStatus === "ready" ? "mute" : "enable");
-                soundIntent.current = null;
-                if (intent === "mute") setAudioSettings({ muted: true });
-                else {
-                  const settings = getAudioSettings();
-                  setAudioSettings({
-                    muted: false,
-                    chimesEnabled: true,
-                    sfxVolume: settings.sfxVolume || 0.65,
-                  });
-                  primeTableAudioFromUserGesture();
-                  playTableChime("cardPlay");
-                }
-              }}
-            >
-              {soundOn && audioStatus === "ready" ? (
-                <Volume2 size={19} />
-              ) : (
-                <VolumeX size={19} />
-              )}
-              <span>Sound</span>
-              <b aria-hidden="true">
-                {soundOn && audioStatus === "ready" ? "On" : "Off"}
-              </b>
-            </button>
-            {online && (
-              <button
-                className="game-sound-control"
-                aria-label={
-                  online.emotesMuted ? "Enable reactions" : "Mute reactions"
-                }
-                aria-pressed={!online.emotesMuted}
-                onClick={online.toggleEmotesMuted}
-              >
-                <MessageSquare size={19} />
-                <span>Reactions</span>
-                <b aria-hidden="true">{online.emotesMuted ? "Off" : "On"}</b>
-              </button>
-            )}
-
-            <label className="game-sort-control">
-              <Layers aria-hidden="true" />
-              <span>Sort hand</span>
-              <select
-                aria-label="Sort your hand"
-                value={sort}
-                onChange={(event) => {
-                  const order = event.target.value;
-                  if (
-                    order === "color" ||
-                    order === "number" ||
-                    order === "original"
-                  ) {
-                    setSort(order);
-                    saveHandSort(order);
-                  }
-                }}
-              >
-                <option value="color">By color</option>
-                <option value="number">By number</option>
-                <option value="original">Original order</option>
-              </select>
-            </label>
-            <button
-              onClick={() => {
-                setMenu(false);
-                setHelp(true);
-              }}
-            >
-              <HelpCircle />
-              <span>How to play</span>
-              <ArrowRight size={17} />
-            </button>
-            <button
-              onClick={() => {
-                setMenu(false);
-                setHistory(true);
-              }}
-            >
-              <Trophy />
-              <span>Table activity</span>
-              <ArrowRight size={17} />
-            </button>
-            <button
-              className="game-leave-control"
-              onClick={() => {
-                setMenu(false);
-                setExit(true);
-              }}
-            >
-              <ArrowLeft />
-              <span>Leave table</span>
-              <ArrowRight size={17} />
-            </button>
-          </div>
-        </Modal>
-      )}
       {choiceCard && playChoices.length > 0 && playChoice && (
         <CardPlayDialog
           card={choiceCard}
@@ -1430,20 +1259,6 @@ export default function GameBoard({
           onClose={() => setHelp(false)}
           inGame={true}
         />
-      )}
-      {history && (
-        <Modal title="Table activity" onClose={() => setHistory(false)}>
-          <TableScoreCard
-            score={game.tableScore}
-            players={game.players}
-            localPlayerId={localPlayer.id}
-          />
-          <ol className="activity-list">
-            {api.log.map((entry, i) => (
-              <li key={`${i}:${entry}`}>{entry}</li>
-            ))}
-          </ol>
-        </Modal>
       )}
       {winner && !exit && (
         <Modal

@@ -47,7 +47,7 @@ const classic = renderToStaticMarkup(
   <HomeScreen {...homeProps} rules={defaultRules} />,
 );
 assert.equal((classic.match(/aria-pressed="true"/g) ?? []).length, 1);
-assert.match(classic, /aria-label="About Classic UNO"/);
+assert.doesNotMatch(classic, /Quick guide|Solo table with bots|Or play online with friends|About Classic UNO/);
 for (const rules of [defaultRules, NO_MERCY_RULES]) {
   const custom = renderToStaticMarkup(
     <HomeScreen {...homeProps} rules={{ ...rules, startingHandSize: 9 }} />,
@@ -57,7 +57,6 @@ for (const rules of [defaultRules, NO_MERCY_RULES]) {
     /aria-pressed="true"/,
     'An unmatched custom table must not select the first favorite',
   );
-  assert.match(custom, /aria-label="About Custom rules"/);
 }
 console.log(
   'Entry passed: complete, relative and scheme-free room links; invalid-code preservation; truthful favorite selection for custom tables.',

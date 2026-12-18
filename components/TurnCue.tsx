@@ -1,10 +1,11 @@
 // A compact cue ties the real actor, legal decision and authoritative clock together.
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { GameState } from "../types/game";
 import { HUMAN_TURN_MS, hasForcedPenalty } from "../lib/turnFlow";
 import { getStackResponseLabel } from "../lib/gameRules";
-import GameFeedback from "./GameFeedback";
+import { getPlayerColor } from "../lib/playerColors";
+
 const VALUE_LABELS: Record<string, string> = {
   draw2: "+2",
   draw4: "+4",
@@ -41,6 +42,7 @@ export default function TurnCue({
   }, []);
   if (game.winnerId) return null;
   const player = game.players[game.currentPlayerIndex];
+  const playerTheme = getPlayerColor(game.currentPlayerIndex);
   const seconds = game.turnDeadlineAt
     ? Math.max(0, Math.min(30, Math.ceil((game.turnDeadlineAt - now) / 1000)))
     : null;
@@ -93,6 +95,12 @@ export default function TurnCue({
   return (
     <div
       className={`turn-cue ${local && connected ? "turn-cue-local" : ""} ${local && connected && seconds !== null && seconds <= 5 ? "turn-urgent" : ""}`}
+      style={
+        {
+          "--active-player-bg": playerTheme.bg,
+          "--active-player-accent": playerTheme.accent,
+        } as CSSProperties
+      }
     >
       <div
         key={`${game.currentPlayerIndex}:${game.turnCount}`}
@@ -146,7 +154,6 @@ export default function TurnCue({
           </small>
         </span>
       </div>
-      <GameFeedback game={game} />
     </div>
   );
 }

@@ -9,12 +9,16 @@ import styles from "./PlayerAvatar.module.css";
 export default function PlayerAvatar({
   seed,
   avatarId,
+  name,
+  bgColor,
   isBot = false,
   large = false,
   expression = "neutral",
 }: {
   seed: string;
   avatarId?: string;
+  name?: string;
+  bgColor?: string;
   isBot?: boolean;
   large?: boolean;
   expression?: PlayerExpression;
@@ -31,6 +35,12 @@ export default function PlayerAvatar({
       ? null
       : Number(chosen.slice("portrait-".length));
   const cell = index === null ? 0 : index % 6;
+  const fallbackBg =
+    bgColor ??
+    ["#FF5A36", "#29A8FF", "#18C97E", "#FFD02C", "#FF4D6D", "#00C2C7"][
+      hash % 6
+    ];
+  const initialChar = name?.trim().charAt(0).toUpperCase();
   return (
     <span
       key={expression}
@@ -41,15 +51,25 @@ export default function PlayerAvatar({
         {
           ...(index !== null
             ? {
+                backgroundColor: fallbackBg,
                 backgroundImage: `url("/artwork/${index >= 6 ? "player-portraits-extended" : "player-portraits"}.webp")`,
                 backgroundPosition: `${(cell % 3) * 50}% ${Math.floor(cell / 3) * 100}%`,
               }
-            : {}),
+            : {
+                backgroundColor: fallbackBg,
+                color: "#1B0B06",
+              }),
         } as CSSProperties
       }
     >
       {custom && <CustomAvatar config={custom} />}
-      {index === null && !custom && <UserRound size="58%" strokeWidth={2} />}
+      {index === null &&
+        !custom &&
+        (initialChar ? (
+          <span className={styles.initialGlyph}>{initialChar}</span>
+        ) : (
+          <UserRound size="58%" strokeWidth={2} />
+        ))}
       {(expression === "uno" ||
         expression === "surprised" ||
         expression === "celebrate" ||
