@@ -178,7 +178,7 @@
   gap: 12px;
   margin-top: 12px;
 }
-.launch-screen .launch-rooms .button {
+.launch-screen .launch-rooms .button.secondary {
   min-height: 52px;
   padding: 10px 12px;
   border: 0;
@@ -191,7 +191,7 @@
     transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
     background-color 140ms ease;
 }
-.launch-screen .launch-rooms .button:active {
+.launch-screen .launch-rooms .button.secondary:active {
   transform: scale(0.97);
 }
 .launch-screen :focus-visible {
@@ -202,7 +202,7 @@
   .launch-screen .button.primary.launch-primary:hover:not(:disabled) {
     background: #ffdc36;
   }
-  .launch-screen .launch-rooms .button:hover,
+  .launch-screen .launch-rooms .button.secondary:hover:not(:disabled),
   .launch-text-action:hover {
     background: #2d6ae6;
   }
