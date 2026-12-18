@@ -420,6 +420,9 @@ export default function Home() {
           }}
           initialPanel={panel}
           connected={online.connected}
+          serverStatus={online.serverStatus}
+          wakeAttempt={online.wakeAttempt}
+          onRetryConnection={online.retryConnection}
           room={online.room}
           playerId={online.playerId}
           social={online.social}

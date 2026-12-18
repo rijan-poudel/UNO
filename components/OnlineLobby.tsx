@@ -15,6 +15,7 @@ import {
   Copy,
   Link,
   Plus,
+  RefreshCw,
   SlidersHorizontal,
   UserPlus,
   Users,
@@ -24,6 +25,7 @@ import {
 import { toast } from "sonner";
 import { getRuleSetLabel } from "../lib/customRuleProfiles";
 import type { RoomSnapshot, SocialSnapshot } from "../types/multiplayer";
+import type { ServerConnectionStatus } from "../hooks/useUnoOnlineGame";
 import type { GameRules } from "../types/rules";
 import { parseRoomCode, isRoomCode } from "../lib/roomCodes";
 import { getPlayerName, subscribePlayerName } from "../lib/playerNames";
@@ -39,6 +41,9 @@ interface Props {
   savingRules?: boolean;
   onOpenRules: () => void;
   connected: boolean;
+  serverStatus?: ServerConnectionStatus;
+  wakeAttempt?: number;
+  onRetryConnection?: () => void;
   room: RoomSnapshot | null;
   playerId: string | null;
   social: SocialSnapshot;
@@ -70,7 +75,14 @@ function readRoomCode(): string {
   }
 }
 export default function OnlineLobby(props: Props) {
-  const { room, connected, playerId, social } = props;
+  const {
+    room,
+    connected,
+    serverStatus = "waking",
+    wakeAttempt = 0,
+    playerId,
+    social,
+  } = props;
   const [code, setCode] = useState(readRoomCode);
   const [panel] = useState(
     () =>
@@ -212,7 +224,11 @@ export default function OnlineLobby(props: Props) {
           !connected && (
             <span className="connection-state offline" role="status">
               <i className="presence-dot offline" />
-              Connecting…
+              {serverStatus === "waking"
+                ? "Waking server…"
+                : serverStatus === "unavailable"
+                  ? "Offline"
+                  : "Connecting…"}
             </span>
           )
         }
@@ -222,14 +238,36 @@ export default function OnlineLobby(props: Props) {
           {error || props.error}
         </p>
       )}
-      {!connected && !room && props.onPlayBots && (
+      {!connected && !room && (
         <div className="room-connection-note" role="status">
           <WifiOff size={20} />
-          <p>Connecting to rooms. You can play with bots while we reconnect.</p>
-          <button className="text-button" onClick={props.onPlayBots}>
-            Play with bots
-            <ArrowRight size={16} />
-          </button>
+          <p>
+            {serverStatus === "waking"
+              ? `Waking up the table server${wakeAttempt > 1 ? ` (attempt ${wakeAttempt} of 6)` : ""}… Free servers pause when idle and usually respond within 20 seconds.`
+              : "Table server is unavailable right now. Check your connection or play offline with bots."}
+          </p>
+          <div className="room-connection-actions">
+            {props.onRetryConnection && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={props.onRetryConnection}
+              >
+                <RefreshCw size={15} />
+                Retry connection
+              </button>
+            )}
+            {props.onPlayBots && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={props.onPlayBots}
+              >
+                Play with bots
+                <ArrowRight size={16} />
+              </button>
+            )}
+          </div>
         </div>
       )}
       {!room && (

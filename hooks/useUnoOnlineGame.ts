@@ -95,6 +95,8 @@ function getOrCreateFriendCode(): string {
   }
 }
 
+export type ServerConnectionStatus = 'idle' | 'waking' | 'ready' | 'unavailable';
+
 interface FeedState {
   room: RoomSnapshot | null;
   game: GameState | null;
@@ -106,6 +108,8 @@ interface FeedState {
   log: string[];
   error: string | null;
   connected: boolean;
+  serverStatus: ServerConnectionStatus;
+  wakeAttempt: number;
 }
 
 import {
@@ -132,6 +136,7 @@ export function useUnoOnlineGame() {
   } | null>(null);
   const membershipRevision = useRef(0);
   const pendingOps = useRef<Set<string>>(new Set());
+  const retryConnectionRef = useRef<(() => void) | null>(null);
   const discardStaleMembership = useCallback(
     (revision: number, room?: RoomSnapshot) => {
       return shouldDiscardStaleMembership(
@@ -161,6 +166,8 @@ export function useUnoOnlineGame() {
     log: [],
     error: null,
     connected: false,
+    serverStatus: 'waking',
+    wakeAttempt: 1,
   });
 
   useEffect(() => {
@@ -175,6 +182,8 @@ export function useUnoOnlineGame() {
           setState((prev) => ({
             ...prev,
             connected: false,
+            serverStatus: 'unavailable',
+            wakeAttempt: 0,
             error: ONLINE_UNAVAILABLE_MESSAGE,
           })),
         0,
@@ -193,8 +202,112 @@ export function useUnoOnlineGame() {
 
     socketRef.current = socket;
 
+    // Pre-warm sleeping socket servers (e.g. Render cold start) via /health on landing
+    // with exponential backoff before surfacing an unavailable state.
+    const healthUrl = `${socketUrl.replace(/\/+$/, '')}/health`;
+    const wakeBackoffMs = [0, 1500, 3000, 5000, 8000, 10000];
+    let disposed = false;
+    let wakingActive = true;
+    let wakeTimer: number | null = null;
+    let wakeAbort: AbortController | null = null;
+
+    const stopWakeProbe = () => {
+      wakingActive = false;
+      if (wakeTimer !== null) {
+        window.clearTimeout(wakeTimer);
+        wakeTimer = null;
+      }
+      wakeAbort?.abort();
+      wakeAbort = null;
+    };
+
+    const runWakeAttempt = (attemptIndex: number) => {
+      if (disposed || socket.connected) {
+        stopWakeProbe();
+        return;
+      }
+      wakingActive = true;
+      const delay = wakeBackoffMs[attemptIndex];
+      wakeTimer = window.setTimeout(async () => {
+        if (disposed || socket.connected || !wakingActive) return;
+        setState((prev) =>
+          prev.connected
+            ? prev
+            : {
+                ...prev,
+                serverStatus: 'waking',
+                wakeAttempt: attemptIndex + 1,
+                error: null,
+              },
+        );
+        const controller = new AbortController();
+        wakeAbort = controller;
+        const timeoutId = window.setTimeout(() => controller.abort(), 4500);
+        try {
+          if (typeof fetch === 'function') {
+            const response = await fetch(healthUrl, {
+              mode: 'cors',
+              cache: 'no-store',
+              signal: controller.signal,
+            });
+            window.clearTimeout(timeoutId);
+            if (disposed) return;
+            if (response.ok) {
+              stopWakeProbe();
+              if (!socket.connected) socket.connect();
+              return;
+            }
+          } else {
+            window.clearTimeout(timeoutId);
+          }
+        } catch {
+          window.clearTimeout(timeoutId);
+          if (disposed) return;
+        }
+        const nextAttempt = attemptIndex + 1;
+        if (nextAttempt < wakeBackoffMs.length) {
+          runWakeAttempt(nextAttempt);
+        } else {
+          stopWakeProbe();
+          if (!socket.connected) {
+            setState((prev) =>
+              prev.connected
+                ? prev
+                : {
+                    ...prev,
+                    serverStatus: 'unavailable',
+                    error: prev.room ? null : ONLINE_UNAVAILABLE_MESSAGE,
+                  },
+            );
+          }
+        }
+      }, delay);
+    };
+
+    retryConnectionRef.current = () => {
+      if (disposed || socket.connected) return;
+      stopWakeProbe();
+      setState((prev) => ({
+        ...prev,
+        serverStatus: 'waking',
+        wakeAttempt: 1,
+        error: null,
+      }));
+      socket.connect();
+      runWakeAttempt(0);
+    };
+
+    runWakeAttempt(0);
+
     socket.on('connect', () => {
-      setState((prev) => ({ ...prev, connected: true, error: null }));
+      stopWakeProbe();
+      setState((prev) => ({
+        ...prev,
+        connected: true,
+        serverStatus: 'ready',
+        wakeAttempt: 0,
+        error: null,
+      }));
       const saved = readRoomSession(
         () => sessionStorage.getItem(ACTIVE_ROOM_KEY),
         roomSession.current,
@@ -287,18 +400,24 @@ export function useUnoOnlineGame() {
       setState((prev) => ({
         ...prev,
         connected: false,
-        error: prev.room ? null : ONLINE_UNAVAILABLE_MESSAGE,
+        serverStatus: wakingActive ? 'waking' : 'unavailable',
+        error: prev.room || wakingActive ? null : ONLINE_UNAVAILABLE_MESSAGE,
       }));
     });
 
     socket.on('disconnect', () => {
-      setState((prev) => ({ ...prev, connected: false }));
+      setState((prev) => ({
+        ...prev,
+        connected: false,
+        serverStatus: 'waking',
+      }));
     });
 
     socket.on('server:shutdown', (payload?: { message?: string }) => {
       setState((prev) => ({
         ...prev,
         connected: false,
+        serverStatus: 'waking',
         error:
           payload?.message ??
           'The table server is restarting. Reconnecting shortly…',
@@ -426,6 +545,9 @@ export function useUnoOnlineGame() {
     );
 
     return () => {
+      disposed = true;
+      retryConnectionRef.current = null;
+      stopWakeProbe();
       socket.disconnect();
       socketRef.current = null;
     };
@@ -1303,6 +1425,10 @@ export function useUnoOnlineGame() {
     [game, sendAction],
   );
 
+  const retryConnection = useCallback(() => {
+    retryConnectionRef.current?.();
+  }, []);
+
   const resetGame = useCallback(() => {
     void (async () => {
       await leaveRoom();
@@ -1332,6 +1458,9 @@ export function useUnoOnlineGame() {
     callOut,
     resetGame,
     connected: state.connected,
+    serverStatus: state.serverStatus,
+    wakeAttempt: state.wakeAttempt,
+    retryConnection,
     room: state.room,
     playerId: state.playerId,
     error: state.error,

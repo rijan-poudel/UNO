@@ -341,9 +341,17 @@ input[type="range"] {
   font-size: 14px;
   line-height: 1.45;
 }
-.room-connection-note .text-button {
+.room-connection-actions {
   grid-column: 2;
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.room-connection-note .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .rules-summary {
   margin: 12px 0;
