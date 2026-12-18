@@ -421,7 +421,8 @@ export function useUnoGame(paused = false) {
   // ── Human: pass after drawing ─────────────────────────────────────────────
 
   const pass = useCallback(() => {
-    if (!game) return;
+    if (!game || !game.drawnThisTurn || game.pendingDraw > 0 || game.pendingRoulette)
+      return;
     try {
       const next = passTurn(game, game.currentPlayerIndex);
       dispatchHuman({ type: 'PLAY', game: next });
@@ -569,14 +570,12 @@ export function useUnoGame(paused = false) {
   );
 
   const canPass =
+    isLocalTurn &&
     drawnThisTurn &&
     !game?.pendingRoulette &&
     (game?.pendingDraw ?? 0) === 0 &&
-    !(
-      game?.rules.gameMode === 'no_mercy' &&
-      game.rules.drawUntilPlayable &&
-      playableCardIds.size > 0
-    );
+    playableCardIds.size > 0 &&
+    !(game?.rules.gameMode === 'no_mercy' && game.rules.drawUntilPlayable);
   const hasPendingStackOption = !!(
     game &&
     localPlayer &&

@@ -2,9 +2,12 @@
 "use client";
 import { memo, type CSSProperties } from "react";
 import type { Player } from "../types/game";
+import type { QuickEmoteId } from "../types/multiplayer";
 import type { PlayerExpression } from "../lib/playerExpression";
+import { getQuickEmoteMeta } from "../lib/emotes";
 import { getPlayerColor } from "../lib/playerColors";
 import PlayerAvatar from "./PlayerAvatar";
+import ReactionEmblem from "./ReactionEmblem";
 import UnoCard from "./UnoCard";
 import { NoMercyIcon } from "./icons/NoMercyIcons";
 import styles from "./OpponentSeat.module.css";
@@ -32,7 +35,7 @@ function OpponentSeat({
   canCatch: boolean;
   onCatch: () => void;
   mercyLimit?: number;
-  emote?: { id: string; label: string };
+  emote?: { id: string; label: string; emote?: QuickEmoteId };
   onTarget?: () => void;
   targetAction?: string;
 }) {
@@ -70,16 +73,28 @@ function OpponentSeat({
         } as CSSProperties
       }
     >
-      {emote && (
-        <span
-          key={emote.id}
-          className={styles.emoteBubble}
-          role="status"
-          aria-label={`${player.name} reacted ${emote.label}`}
-        >
-          {emote.label}
-        </span>
-      )}
+      {emote &&
+        (() => {
+          const meta = getQuickEmoteMeta(emote.emote ?? "nice");
+          return (
+            <span
+              key={emote.id}
+              className={styles.emoteBubble}
+              data-emote={meta.id}
+              role="status"
+              aria-label={`${player.name} reacted ${emote.label}`}
+              style={
+                {
+                  "--emote-bg": meta.bg,
+                  "--emote-fg": meta.fg,
+                } as CSSProperties
+              }
+            >
+              <ReactionEmblem kind={meta.id} size={14} />
+              <span>{emote.label}</span>
+            </span>
+          );
+        })()}
       <div className="opponent-hand" aria-hidden="true">
         {Array.from({ length: Math.min(5, count) }, (_, i) => (
           <span

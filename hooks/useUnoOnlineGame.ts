@@ -173,6 +173,7 @@ export function useUnoOnlineGame() {
     {},
   );
   const emoteTimersRef = useRef<Map<string, number>>(new Map());
+  const autoPassTimerRef = useRef<number | null>(null);
   const discardStaleMembership = useCallback(
     (revision: number, room?: RoomSnapshot) => {
       return shouldDiscardStaleMembership(
@@ -1291,6 +1292,10 @@ export function useUnoOnlineGame() {
     reconnectTokenRef.current = undefined;
     pendingWildPlay.current = null;
     pendingOps.current.clear();
+    if (autoPassTimerRef.current !== null) {
+      window.clearTimeout(autoPassTimerRef.current);
+      autoPassTimerRef.current = null;
+    }
     const roomId = state.room?.roomId;
     try {
       sessionStorage.removeItem(ACTIVE_ROOM_KEY);
@@ -1311,6 +1316,10 @@ export function useUnoOnlineGame() {
     return true;
   }, [callAck, state.room]);
 
+  const clearError = useCallback(() => {
+    setState((prev) => (prev.error ? { ...prev, error: null } : prev));
+  }, []);
+
   const sendAction = useCallback(
     async (action: MultiplayerAction) => {
       if (!state.room) return;
@@ -1320,6 +1329,7 @@ export function useUnoOnlineGame() {
           : `action:${action.type}`;
       if (pendingOps.current.has(actionKey)) return;
       pendingOps.current.add(actionKey);
+      setState((prev) => (prev.error ? { ...prev, error: null } : prev));
       try {
         const revision = membershipRevision.current;
         const ack = await callAck<{ room: RoomSnapshot }>('game:action', {
@@ -1371,14 +1381,12 @@ export function useUnoOnlineGame() {
   );
 
   const canPass =
+    isLocalTurn &&
     state.drawnThisTurn &&
     !game?.pendingRoulette &&
     (game?.pendingDraw ?? 0) === 0 &&
-    !(
-      game?.rules.gameMode === 'no_mercy' &&
-      game.rules.drawUntilPlayable &&
-      playableCardIds.size > 0
-    );
+    playableCardIds.size > 0 &&
+    !(game?.rules.gameMode === 'no_mercy' && game.rules.drawUntilPlayable);
   const pendingColorChoice = state.room?.pendingColorChoice ?? null;
   const pendingWild = useMemo(() => {
     if (game?.pendingRoulette?.playerId === state.playerId)
@@ -1413,6 +1421,14 @@ export function useUnoOnlineGame() {
   );
 
   useEffect(() => {
+    if (!state.connected || !state.room || !state.game || !state.error) return;
+    const timer = window.setTimeout(() => {
+      setState((prev) => (prev.error ? { ...prev, error: null } : prev));
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [state.connected, state.room, state.game, state.error]);
+
+  useEffect(() => {
     if (!state.connected || !game || !localPlayer || !isLocalTurn) return;
     if (game.autoPlayPlayerIds?.includes(localPlayer.id)) return;
     if (!state.drawnThisTurn) return;
@@ -1420,10 +1436,15 @@ export function useUnoOnlineGame() {
     if (playableCardIds.size > 0) return;
 
     const timer = window.setTimeout(() => {
+      autoPassTimerRef.current = null;
       void sendAction({ type: 'pass' });
     }, AUTO_PASS_AFTER_DRAW_MS);
+    autoPassTimerRef.current = timer;
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (autoPassTimerRef.current === timer) autoPassTimerRef.current = null;
+    };
   }, [
     state.connected,
     state.drawnThisTurn,
@@ -1437,6 +1458,10 @@ export function useUnoOnlineGame() {
   const selectCard = useCallback(
     (card: Card, options: PlayOptions = {}) => {
       if (!game) return;
+      if (autoPassTimerRef.current !== null) {
+        window.clearTimeout(autoPassTimerRef.current);
+        autoPassTimerRef.current = null;
+      }
       if (
         card.color === 'wild' &&
         game.rules.gameMode !== 'all_wild' &&
@@ -1480,8 +1505,14 @@ export function useUnoOnlineGame() {
   }, [sendAction]);
 
   const pass = useCallback(() => {
+    if (!isLocalTurn || !state.drawnThisTurn || !game || game.pendingDraw > 0 || game.pendingRoulette)
+      return;
+    if (autoPassTimerRef.current !== null) {
+      window.clearTimeout(autoPassTimerRef.current);
+      autoPassTimerRef.current = null;
+    }
     void sendAction({ type: 'pass' });
-  }, [sendAction]);
+  }, [game, isLocalTurn, sendAction, state.drawnThisTurn]);
 
   const sayUno = useCallback(() => {
     void sendAction({ type: 'sayUno' });
@@ -1568,6 +1599,7 @@ export function useUnoOnlineGame() {
     room: state.room,
     playerId: state.playerId,
     error: state.error,
+    clearError,
     friendCode,
     social,
     sendFriendRequest,

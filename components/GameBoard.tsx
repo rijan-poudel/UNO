@@ -13,19 +13,22 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AlertCircle,
   ArrowRight,
+  Ban,
   ChevronLeft,
   ChevronRight,
   Check,
-  MessageSquare,
   Play,
   SkipForward,
   Smartphone,
   RotateCw,
+  WifiOff,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { QUICK_EMOTES } from "../lib/emotes";
+import { getQuickEmoteMeta, QUICK_EMOTES } from "../lib/emotes";
+import ReactionEmblem from "./ReactionEmblem";
 import type { useUnoGame } from "../hooks/useUnoGame";
 import type { useUnoOnlineGame } from "../hooks/useUnoOnlineGame";
 import type { Card } from "../types/card";
@@ -367,6 +370,17 @@ export default function GameBoard({
     return () => clearTimeout(timer);
   }, [game, pendingWild]);
   useEffect(() => {
+    const clear = setTimeout(() => {
+      setInspectedId((current) => (current ? null : current));
+    }, 0);
+    return () => clearTimeout(clear);
+  }, [game?.turnCount, game?.currentPlayerIndex, game?.winnerId]);
+  useEffect(() => {
+    if (!inspectedId) return;
+    const timer = setTimeout(() => setInspectedId(null), 3800);
+    return () => clearTimeout(timer);
+  }, [inspectedId]);
+  useEffect(() => {
     const sync = () => {
       const audio = getAudioSettings();
       setSoundOn(!audio.muted && audio.chimesEnabled && audio.sfxVolume > 0);
@@ -597,7 +611,7 @@ export default function GameBoard({
   const showMoveHint = Boolean(
     (online && !online.connected) ||
       blockedReason ||
-      (previewHint && !isLocalTurn && !canPlaySelected),
+      (selectedCard && previewHint && !canPlaySelected),
   );
   const moveHint =
     online && !online.connected
@@ -669,37 +683,70 @@ export default function GameBoard({
                 aria-haspopup="true"
                 onClick={() => setEmoteOpen((open) => !open)}
               >
-                <MessageSquare size={18} aria-hidden="true" />
+                <ReactionEmblem kind="nice" size={18} />
+                <span className="emote-trigger-dot" aria-hidden="true" />
               </button>
-              {online.activeEmotes[localPlayer.id] && (
-                <span
-                  key={online.activeEmotes[localPlayer.id].id}
-                  className="local-emote-bubble"
-                  role="status"
-                  aria-label={`You reacted ${online.activeEmotes[localPlayer.id].label}`}
-                >
-                  {online.activeEmotes[localPlayer.id].label}
-                </span>
-              )}
+              {online.activeEmotes[localPlayer.id] &&
+                (() => {
+                  const activeEmote = online.activeEmotes[localPlayer.id];
+                  const meta = getQuickEmoteMeta(activeEmote.emote);
+                  return (
+                    <span
+                      key={activeEmote.id}
+                      className="local-emote-bubble"
+                      data-emote={meta.id}
+                      role="status"
+                      aria-label={`You reacted ${activeEmote.label}`}
+                      style={
+                        {
+                          "--emote-bg": meta.bg,
+                          "--emote-fg": meta.fg,
+                        } as CSSProperties
+                      }
+                    >
+                      <ReactionEmblem kind={meta.id} size={14} />
+                      <span>{activeEmote.label}</span>
+                    </span>
+                  );
+                })()}
               {emoteOpen && (
                 <div
                   className="emote-tray"
                   role="region"
                   aria-label="Quick reactions"
                 >
+                  <div className="emote-tray-head">
+                    <span>Reactions</span>
+                    <span className="emote-tray-dots" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </div>
                   <div className="emote-grid">
                     {QUICK_EMOTES.map((item) => (
                       <button
                         key={item.id}
                         type="button"
                         className="emote-chip"
+                        data-emote={item.id}
                         disabled={!online.connected}
+                        style={
+                          {
+                            "--emote-bg": item.bg,
+                            "--emote-fg": item.fg,
+                          } as CSSProperties
+                        }
                         onClick={() => {
                           setEmoteOpen(false);
                           void online.sendEmote(item.id);
                         }}
                       >
-                        {item.label}
+                        <span className="emote-chip-shape" aria-hidden="true">
+                          <ReactionEmblem kind={item.id} size={15} />
+                        </span>
+                        <span>{item.label}</span>
                       </button>
                     ))}
                   </div>
@@ -753,12 +800,24 @@ export default function GameBoard({
       </header>
       {online && !online.connected && (
         <div className="reconnect-banner" role="status">
-          Reconnecting to your table… Your seat is saved.
+          <span className="reconnect-dot" aria-hidden="true" />
+          <span>Reconnecting to your table… Your seat is saved.</span>
         </div>
       )}
       {online?.error && (
         <div className="game-error" role="alert">
-          {online.error}
+          <span className="game-error-badge" aria-hidden="true">
+            <AlertCircle size={15} />
+          </span>
+          <span className="game-error-text">{online.error}</span>
+          <button
+            type="button"
+            className="game-error-dismiss"
+            aria-label="Dismiss error"
+            onClick={online.clearError}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
         </div>
       )}
       <main className="game-main" data-design-contract="centered-table">
@@ -1061,19 +1120,35 @@ export default function GameBoard({
                 className={`move-hint ${showMoveHint ? "" : "sr-only"}`}
                 role="status"
               >
-                <span>
-                  {showMoveHint
-                    ? (moveHint || previewHint?.description || "")
-                    : ""}
-                </span>
-                {showMoveHint && selectedCard && (
-                  <button
-                    className="inspection-dismiss"
-                    aria-label="Clear card inspection"
-                    onClick={() => setInspectedId(null)}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
+                {showMoveHint && (
+                  <>
+                    <span
+                      className={`move-hint-badge ${online && !online.connected ? "is-offline" : "is-blocked"}`}
+                      aria-hidden="true"
+                    >
+                      {online && !online.connected ? (
+                        <WifiOff size={14} />
+                      ) : (
+                        <Ban size={14} />
+                      )}
+                    </span>
+                    <span className="move-hint-body">
+                      {selectedCard && selectedLabel && (
+                        <strong>{selectedLabel}</strong>
+                      )}
+                      <small>{moveHint || previewHint?.description || ""}</small>
+                    </span>
+                    {selectedCard && (
+                      <button
+                        type="button"
+                        className="inspection-dismiss"
+                        aria-label="Clear card inspection"
+                        onClick={() => setInspectedId(null)}
+                      >
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </div>

@@ -1,7 +1,8 @@
 // Original illustrated portrait sheet shared by seats, setup and round results.
 import type { CSSProperties } from "react";
-import { UserRound, Smile, Sparkles } from "lucide-react";
+import { UserRound } from "lucide-react";
 import CustomAvatar from "./CustomAvatar";
+import ReactionEmblem from "./ReactionEmblem";
 import { parseCustomAvatar } from "../lib/avatarCustomization";
 import { isAvatarId } from "../lib/playerAvatars";
 import type { PlayerExpression } from "../lib/playerExpression";
@@ -74,15 +75,15 @@ export default function PlayerAvatar({
         expression === "surprised" ||
         expression === "celebrate" ||
         expression === "happy") && (
-        <span className={styles.reaction}>
+        <span className={styles.reaction} data-kind={expression}>
           {expression === "uno" ? (
             "UNO!"
           ) : expression === "surprised" ? (
-            "!"
+            <ReactionEmblem kind="surprised" size={13} />
           ) : expression === "celebrate" ? (
-            <Sparkles size={13} />
+            <ReactionEmblem kind="celebrate" size={13} />
           ) : (
-            <Smile size={13} />
+            <ReactionEmblem kind="happy" size={13} />
           )}
         </span>
       )}

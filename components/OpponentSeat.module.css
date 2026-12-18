@@ -144,31 +144,52 @@
 
 .emoteBubble {
   position: absolute;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
   border-radius: 999px;
-  background: #fff7e7;
-  color: #17345f;
-  box-shadow: 0 6px 14px rgba(5, 16, 40, 0.35);
+  background: var(--emote-bg, #00a86b);
+  color: var(--emote-fg, #ffffff);
+  box-shadow:
+    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+    0 8px 18px rgba(4, 10, 28, 0.4);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.2;
   white-space: nowrap;
   pointer-events: none;
-  animation: seat-emote-pop 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: seat-emote-pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.emoteBubble::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--emote-bg, #00a86b);
+  border-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
 }
 
 @keyframes seat-emote-pop {
-  from {
+  0% {
     opacity: 0;
-    transform: translate(-50%, 6px) scale(0.92);
+    transform: translate(-50%, 10px) scale(0.7) rotate(-6deg);
   }
-  to {
+  70% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translate(-50%, -2px) scale(1.06) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1) rotate(0deg);
   }
 }
 

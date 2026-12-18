@@ -50,8 +50,11 @@ function fadeMusicTo(targetVolume: number): void {
       musicFadeRaf = null;
       return;
     }
-    const progress = Math.min(1, (now - startAt) / duration);
-    el.volume = startVolume + (targetVolume - startVolume) * progress;
+    const progress = Math.max(0, Math.min(1, (now - startAt) / duration));
+    el.volume = Math.max(
+      0,
+      Math.min(1, startVolume + (targetVolume - startVolume) * progress),
+    );
     if (progress < 1) {
       musicFadeRaf = requestAnimationFrame(step);
     } else {

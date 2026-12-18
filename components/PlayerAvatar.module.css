@@ -56,17 +56,39 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 2px 4px;
-  border-radius: 6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 2px 6px;
+  border-radius: 999px;
   background: #ffd45a;
-  color: #38290c;
-  box-shadow: 0 3px 6px #061e4c40;
+  color: #261800;
+  box-shadow:
+    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    0 4px 10px rgba(4, 10, 28, 0.35);
   font:
-    800 9px/1 "Outfit",
+    800 9.5px/1 "Outfit",
     sans-serif;
+  letter-spacing: 0.02em;
   pointer-events: none;
+}
+.reaction[data-kind="uno"] {
+  background: #df254b;
+  color: #ffd45a;
+  transform: translateX(-50%) rotate(-6deg);
+}
+.reaction[data-kind="surprised"] {
+  background: #ff5a36;
+  color: #ffffff;
+  border-radius: 8px;
+  transform: translateX(-50%) rotate(8deg);
+}
+.reaction[data-kind="celebrate"] {
+  background: #00a86b;
+  color: #ffffff;
+}
+.reaction[data-kind="happy"] {
+  background: #0ea5e9;
+  color: #ffffff;
 }
 @keyframes portrait-nod {
   40% {

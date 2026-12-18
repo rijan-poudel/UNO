@@ -449,11 +449,12 @@ input[type="range"] {
 }
 .error-message,
 .game-error {
-  border: 1px solid #c50730;
-  border-radius: 6px;
+  border: 0;
+  border-radius: 12px;
   background: #ffe1e7;
   color: #8b0526;
   font-size: 14px;
+  font-weight: 600;
 }
 .modal {
   border: 0;
@@ -838,10 +839,11 @@ input[type="range"] {
   color: var(--club-paper);
 }
 .uno-toast {
-  border: 2px solid var(--club-ink) !important;
-  border-radius: 8px !important;
-  background: var(--club-paper) !important;
-  color: var(--club-ink) !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: #141722 !important;
+  color: #fff7e7 !important;
+  box-shadow: 0 14px 32px rgba(4, 8, 22, 0.42) !important;
   font-family: var(--font-body), sans-serif !important;
 }
 @keyframes club-dialog-enter {
