@@ -2246,3 +2246,117 @@
   justify-content: center;
   margin-bottom: 10px;
 }
+
+.online-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #0d2144e0;
+  border: 1px solid #b1d1ff44;
+  color: #fff7e7;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.online-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.online-status-pill.is-live .online-status-dot {
+  background: #2bd484;
+  box-shadow: 0 0 6px #2bd48499;
+}
+.online-status-pill.is-reconnecting .online-status-dot {
+  background: #ffb33a;
+  box-shadow: 0 0 6px #ffb33a99;
+}
+
+.emote-picker-wrap {
+  position: relative;
+}
+.game-header .emote-trigger {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #1e2c42;
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 1px #ffffff30,
+    0 3px 4px #071d6950;
+}
+.local-emote-bubble {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff7e7;
+  color: #17345f;
+  border: 1.5px solid #ffd45a;
+  box-shadow: 0 6px 14px rgba(5, 16, 40, 0.35);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.emote-tray {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 210px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #0d2144f5;
+  border: 1px solid #b1d1ff4d;
+  box-shadow: 0 14px 32px rgba(4, 12, 32, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.emote-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.emote-chip {
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #b1d1ff3d;
+  background: #183466;
+  color: #fff7e7;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.emote-chip:hover:not(:disabled) {
+  background: #244a8c;
+}
+.emote-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.emote-mute-btn {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #b1d1ff30;
+  background: transparent;
+  color: #cfe1ff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.emote-mute-btn:hover {
+  background: #ffffff14;
+}

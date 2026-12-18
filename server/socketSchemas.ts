@@ -104,6 +104,20 @@ export const roomIdOnlySchema = z.object({
   roomId: roomIdSchema,
 });
 
+export const quickEmoteSchema = z.enum([
+  'nice',
+  'uno',
+  'oof',
+  'hurry',
+  'oops',
+  'gg',
+]);
+
+export const roomEmoteSchema = z.object({
+  roomId: roomIdSchema,
+  emote: quickEmoteSchema,
+});
+
 export const roomKickSchema = z.object({
   roomId: roomIdSchema,
   targetPlayerId: z.string().trim().min(1).max(40),

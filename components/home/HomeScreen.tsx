@@ -1,14 +1,21 @@
 // A quiet game title screen: one immediate Play action and room choices.
 "use client";
 import {
-  useSyncExternalStore,
   useId,
+  useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ArrowRight, Info } from "lucide-react";
+import { ArrowRight, Info, X } from "lucide-react";
 import type { GameRules } from "../../types/rules";
 import { getTableMood, matchesPreset } from "../../lib/rulePresets";
+import {
+  dismissOnboarding,
+  getOnboardingDismissed,
+  getServerOnboardingDismissed,
+  subscribeOnboarding,
+} from "../../lib/onboarding";
 import {
   getFavoriteProfiles,
   getAllProfiles,
@@ -51,8 +58,30 @@ const ALL_WILD_TITLE_CARDS: Card[] = [
   { id: "wild-swap", color: "wild", value: "wildForcedSwap" },
   { id: "wild-target", color: "wild", value: "wildTargetDraw2" },
 ];
+const QUICK_START_STEPS = [
+  {
+    title: "Tap or slide a matching card",
+    body: "Match the top discard's color, number, or symbol. No match? Tap the deck to draw.",
+  },
+  {
+    title: "Call UNO at 1 card left",
+    body: "Press UNO! (or U on your keyboard) before playing down to 1 card so rivals can't catch you.",
+  },
+  {
+    title: "Play solo bots or private rooms",
+    body: "Hit Play for an instant table against smart bots, or create a 6-seat room to invite friends.",
+  },
+] as const;
+
 export default function HomeScreen(props: Props) {
   const infoId = useId();
+  const quickPlayHintId = useId();
+  const [onboardingStep, setOnboardingStep] = useState(0);
+  const onboardingDismissed = useSyncExternalStore(
+    subscribeOnboarding,
+    getOnboardingDismissed,
+    getServerOnboardingDismissed,
+  );
   useSyncExternalStore(
     subscribeRuleProfiles,
     getRuleProfilesRevision,
@@ -175,10 +204,15 @@ export default function HomeScreen(props: Props) {
           </div>
           <button
             className="button primary launch-primary"
+            aria-describedby={quickPlayHintId}
             onClick={props.onQuickPlay}
           >
             {props.savedGame ? "New round" : "Play"}
           </button>
+          <p id={quickPlayHintId} className="launch-path-hint">
+            Solo table with bots · {activeName}
+          </p>
+          <p className="launch-rooms-heading">Or play online with friends</p>
           <div className="launch-rooms">
             <button className="button secondary" onClick={props.onCreateRoom}>
               Create a room
@@ -187,6 +221,61 @@ export default function HomeScreen(props: Props) {
               Join a room
             </button>
           </div>
+          {!onboardingDismissed && (
+            <aside
+              className="launch-onboarding"
+              aria-label="Quick start guide"
+            >
+              <div className="launch-onboarding-head">
+                <span className="launch-onboarding-step">
+                  Quick guide · {onboardingStep + 1} of {QUICK_START_STEPS.length}
+                </span>
+                <button
+                  type="button"
+                  className="launch-onboarding-skip"
+                  aria-label="Skip quick guide"
+                  onClick={dismissOnboarding}
+                >
+                  Skip
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+              <strong className="launch-onboarding-title">
+                {QUICK_START_STEPS[onboardingStep].title}
+              </strong>
+              <p className="launch-onboarding-body">
+                {QUICK_START_STEPS[onboardingStep].body}
+              </p>
+              <div className="launch-onboarding-actions">
+                <div className="launch-onboarding-dots" aria-hidden="true">
+                  {QUICK_START_STEPS.map((step, i) => (
+                    <span
+                      key={step.title}
+                      className={i === onboardingStep ? "is-active" : undefined}
+                    />
+                  ))}
+                </div>
+                {onboardingStep < QUICK_START_STEPS.length - 1 ? (
+                  <button
+                    type="button"
+                    className="launch-onboarding-next"
+                    onClick={() => setOnboardingStep((s) => s + 1)}
+                  >
+                    Next
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="launch-onboarding-next"
+                    onClick={dismissOnboarding}
+                  >
+                    Got it
+                  </button>
+                )}
+              </div>
+            </aside>
+          )}
         </section>
       </main>
     </div>

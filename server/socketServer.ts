@@ -18,6 +18,7 @@ import {
   presenceUpdateSchema,
   profileAvatarSchema,
   roomCreateSchema,
+  roomEmoteSchema,
   roomIdOnlySchema,
   roomJoinSchema,
   roomKickSchema,
@@ -66,7 +67,9 @@ import type {
   FriendPresenceState,
   FriendInvite,
   PresencePayload,
+  QuickEmoteId,
   RoomActionPayload,
+  RoomEmoteEvent,
   RoomSnapshot as PrivateRoomSnapshot,
   SocialSnapshot,
 } from '../types/multiplayer';
@@ -2129,6 +2132,43 @@ io.on('connection', (socket) => {
         const snapshot = snapshotForSocket(room, socket.id);
         broadcastRoom(io, room);
         reply?.({ ok: true, data: { room: snapshot } });
+      } catch (error) {
+        reply?.(ackError((error as Error).message));
+      }
+    },
+  );
+
+  socket.on(
+    'room:emote',
+    (
+      payload: unknown,
+      reply?: (ack: Ack<{ sentAt: number }>) => void,
+    ) => {
+      try {
+        rateLimiter.consume(socket.id, 'emote');
+        const parsed = parseSocketPayload(
+          roomEmoteSchema,
+          payload,
+          'Invalid reaction.',
+        );
+        const room = rooms.get(parsed.roomId);
+        if (!room) throw new Error('Room not found.');
+        const member = playerBySocket.get(socket.id);
+        if (!member || member.roomId !== room.roomId) {
+          throw new Error('You are not in this room.');
+        }
+        const player = room.players.find((p) => p.playerId === member.playerId);
+        if (!player) throw new Error('You are not in this room.');
+        touchRoom(room);
+        const event: RoomEmoteEvent = {
+          roomId: room.roomId,
+          playerId: player.playerId,
+          playerName: player.name,
+          emote: parsed.emote as QuickEmoteId,
+          sentAt: Date.now(),
+        };
+        io.to(room.roomId).emit('room:emote', event);
+        reply?.({ ok: true, data: { sentAt: event.sentAt } });
       } catch (error) {
         reply?.(ackError((error as Error).message));
       }

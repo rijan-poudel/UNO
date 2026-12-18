@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { GameState } from '../types/game';
 import type { Card, CardColor } from '../types/card';
@@ -9,10 +16,19 @@ import type { PlayOptions } from '../lib/gameActions';
 import type {
   Ack,
   FriendInvite,
+  QuickEmoteId,
+  RoomEmoteEvent,
   SocialSnapshot,
   MultiplayerAction,
   RoomSnapshot,
 } from '../types/multiplayer';
+import {
+  getEmotesMuted,
+  getQuickEmoteLabel,
+  getServerEmotesMuted,
+  setEmotesMuted,
+  subscribeEmotesMuted,
+} from '../lib/emotes';
 import { toast } from 'sonner';
 import { getProfileIdForRules } from '../lib/customRuleProfiles';
 import { getPlayableCards } from '../lib/gameRules';
@@ -95,6 +111,13 @@ function getOrCreateFriendCode(): string {
   }
 }
 
+export interface SeatEmote {
+  id: string;
+  emote: QuickEmoteId;
+  label: string;
+  playerName: string;
+}
+
 export type ServerConnectionStatus = 'idle' | 'waking' | 'ready' | 'unavailable';
 
 interface FeedState {
@@ -137,6 +160,19 @@ export function useUnoOnlineGame() {
   const membershipRevision = useRef(0);
   const pendingOps = useRef<Set<string>>(new Set());
   const retryConnectionRef = useRef<(() => void) | null>(null);
+  const emotesMuted = useSyncExternalStore(
+    subscribeEmotesMuted,
+    getEmotesMuted,
+    getServerEmotesMuted,
+  );
+  const emotesMutedRef = useRef(emotesMuted);
+  useEffect(() => {
+    emotesMutedRef.current = emotesMuted;
+  }, [emotesMuted]);
+  const [activeEmotes, setActiveEmotes] = useState<Record<string, SeatEmote>>(
+    {},
+  );
+  const emoteTimersRef = useRef<Map<string, number>>(new Map());
   const discardStaleMembership = useCallback(
     (revision: number, room?: RoomSnapshot) => {
       return shouldDiscardStaleMembership(
@@ -544,10 +580,42 @@ export function useUnoOnlineGame() {
       },
     );
 
+    const emoteTimers = emoteTimersRef.current;
+
+    socket.on('room:emote', (payload?: RoomEmoteEvent) => {
+      if (!payload || emotesMutedRef.current) return;
+      const emoteKey = `${payload.playerId}:${payload.sentAt}`;
+      const existingTimer = emoteTimers.get(payload.playerId);
+      if (existingTimer !== undefined) window.clearTimeout(existingTimer);
+      setActiveEmotes((prev) => ({
+        ...prev,
+        [payload.playerId]: {
+          id: emoteKey,
+          emote: payload.emote,
+          label: getQuickEmoteLabel(payload.emote),
+          playerName: payload.playerName,
+        },
+      }));
+      const timer = window.setTimeout(() => {
+        emoteTimers.delete(payload.playerId);
+        setActiveEmotes((prev) => {
+          if (prev[payload.playerId]?.id !== emoteKey) return prev;
+          const next = { ...prev };
+          delete next[payload.playerId];
+          return next;
+        });
+      }, 3200);
+      emoteTimers.set(payload.playerId, timer);
+    });
+
     return () => {
       disposed = true;
       retryConnectionRef.current = null;
       stopWakeProbe();
+      for (const timer of emoteTimers.values()) {
+        window.clearTimeout(timer);
+      }
+      emoteTimers.clear();
       socket.disconnect();
       socketRef.current = null;
     };
@@ -1429,6 +1497,34 @@ export function useUnoOnlineGame() {
     retryConnectionRef.current?.();
   }, []);
 
+  const toggleEmotesMuted = useCallback(() => {
+    const nextMuted = !emotesMuted;
+    setEmotesMuted(nextMuted);
+    if (nextMuted) {
+      for (const timer of emoteTimersRef.current.values()) {
+        window.clearTimeout(timer);
+      }
+      emoteTimersRef.current.clear();
+      setActiveEmotes({});
+    }
+  }, [emotesMuted]);
+
+  const sendEmote = useCallback(
+    async (emote: QuickEmoteId): Promise<boolean> => {
+      if (!state.room) return false;
+      const ack = await callAck<{ sentAt: number }>('room:emote', {
+        roomId: state.room.roomId,
+        emote,
+      });
+      if (!ack.ok) {
+        toast.error(ack.error);
+        return false;
+      }
+      return true;
+    },
+    [callAck, state.room],
+  );
+
   const resetGame = useCallback(() => {
     void (async () => {
       await leaveRoom();
@@ -1461,6 +1557,10 @@ export function useUnoOnlineGame() {
     serverStatus: state.serverStatus,
     wakeAttempt: state.wakeAttempt,
     retryConnection,
+    activeEmotes,
+    emotesMuted,
+    toggleEmotesMuted,
+    sendEmote,
     room: state.room,
     playerId: state.playerId,
     error: state.error,

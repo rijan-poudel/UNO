@@ -17,6 +17,7 @@ export default function OpponentSeat({
   canCatch,
   onCatch,
   mercyLimit = 0,
+  emote,
   onTarget,
   targetAction,
 }: {
@@ -28,6 +29,7 @@ export default function OpponentSeat({
   canCatch: boolean;
   onCatch: () => void;
   mercyLimit?: number;
+  emote?: { id: string; label: string };
   onTarget?: () => void;
   targetAction?: string;
 }) {
@@ -55,6 +57,16 @@ export default function OpponentSeat({
       className={`${styles.seat} ${player.eliminated ? "eliminated-seat" : ""} opponent ${position} ${active ? "active-seat" : ""} ${count === 1 ? "last-card-seat" : ""} ${isDanger ? "seat-mercy-danger" : ""}`}
       data-seat={player.id}
     >
+      {emote && (
+        <span
+          key={emote.id}
+          className={styles.emoteBubble}
+          role="status"
+          aria-label={`${player.name} reacted ${emote.label}`}
+        >
+          {emote.label}
+        </span>
+      )}
       <div className="opponent-hand" aria-hidden="true">
         {Array.from({ length: Math.min(5, count) }, (_, i) => (
           <span

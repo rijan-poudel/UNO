@@ -1,5 +1,5 @@
 // Sliding-window per-socket rate limiter for Socket.IO handlers.
-export type RateBucket = 'room' | 'social' | 'action' | 'default';
+export type RateBucket = 'room' | 'social' | 'action' | 'emote' | 'default';
 
 interface BucketConfig {
   limit: number;
@@ -24,6 +24,12 @@ const DEFAULT_CONFIGS: Record<RateBucket, BucketConfig> = {
       process.env.UNO_RATE_LIMIT_ACTION ?? (isProduction ? 120 : 500),
     ),
     windowMs: 5_000,
+  },
+  emote: {
+    limit: Number(
+      process.env.UNO_RATE_LIMIT_EMOTE ?? (isProduction ? 4 : 20),
+    ),
+    windowMs: 8_000,
   },
   default: {
     limit: Number(

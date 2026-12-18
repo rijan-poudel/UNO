@@ -19,6 +19,7 @@ import {
   Check,
   HelpCircle,
   Menu,
+  MessageSquare,
   Smartphone,
   RotateCw,
   Layers,
@@ -28,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { QUICK_EMOTES } from "../lib/emotes";
 import type { useUnoGame } from "../hooks/useUnoGame";
 import type { useUnoOnlineGame } from "../hooks/useUnoOnlineGame";
 import type { Card } from "../types/card";
@@ -168,6 +170,8 @@ export default function GameBoard({
   const [manualRoomCode, setManualRoomCode] = useState(false);
   const [startingRematch, setStartingRematch] = useState(false);
   const [returningToLobby, setReturningToLobby] = useState(false);
+  const [emoteOpen, setEmoteOpen] = useState(false);
+  const emoteBoxRef = useRef<HTMLDivElement>(null);
   const [draggingCard, setDraggingCard] = useState<"lifting" | "ready" | null>(
     null,
   );
@@ -201,6 +205,62 @@ export default function GameBoard({
     root,
   );
   const online = "room" in api ? api : null;
+  const hasWinner = Boolean(game?.winnerId);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const baseTitle =
+      document.title.startsWith("Your turn!") ||
+      document.title.startsWith("UNO — Back")
+        ? "UNO — Your table. Your rules."
+        : document.title;
+    if (!isLocalTurn || hasWinner) {
+      document.title = baseTitle;
+      return;
+    }
+    let interval: number | null = null;
+    let flip = false;
+    const updateTitle = () => {
+      if (!document.hidden) {
+        if (interval !== null) {
+          window.clearInterval(interval);
+          interval = null;
+        }
+        document.title = baseTitle;
+        return;
+      }
+      if (interval !== null) return;
+      flip = false;
+      document.title = "Your turn! — UNO";
+      interval = window.setInterval(() => {
+        flip = !flip;
+        document.title = flip ? "UNO — Back to the table" : "Your turn! — UNO";
+      }, 1200);
+    };
+    updateTitle();
+    document.addEventListener("visibilitychange", updateTitle);
+    return () => {
+      document.removeEventListener("visibilitychange", updateTitle);
+      if (interval !== null) window.clearInterval(interval);
+      document.title = baseTitle;
+    };
+  }, [isLocalTurn, hasWinner]);
+  useEffect(() => {
+    if (!emoteOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!emoteBoxRef.current?.contains(event.target as Node)) {
+        setEmoteOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setEmoteOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [emoteOpen]);
   const cards = useMemo(
     () => sortHand(localPlayer?.hand ?? [], sort),
     [localPlayer?.hand, sort],
@@ -600,6 +660,77 @@ export default function GameBoard({
           <UnoWordmark compact />
         </button>
         <div className="header-actions">
+          {online && (
+            <span
+              className={`online-status-pill ${online.connected ? "is-live" : "is-reconnecting"}`}
+              role="status"
+            >
+              <span className="online-status-dot" aria-hidden="true" />
+              <span>
+                {online.connected
+                  ? "Connected"
+                  : online.serverStatus === "waking"
+                    ? "Waking…"
+                    : "Reconnecting…"}
+              </span>
+            </span>
+          )}
+          {online && !winner && (
+            <div className="emote-picker-wrap" ref={emoteBoxRef}>
+              <button
+                type="button"
+                className="icon-button emote-trigger"
+                aria-label="Quick reactions"
+                aria-expanded={emoteOpen}
+                aria-haspopup="true"
+                onClick={() => setEmoteOpen((open) => !open)}
+              >
+                <MessageSquare size={18} aria-hidden="true" />
+              </button>
+              {online.activeEmotes[localPlayer.id] && (
+                <span
+                  key={online.activeEmotes[localPlayer.id].id}
+                  className="local-emote-bubble"
+                  role="status"
+                  aria-label={`You reacted ${online.activeEmotes[localPlayer.id].label}`}
+                >
+                  {online.activeEmotes[localPlayer.id].label}
+                </span>
+              )}
+              {emoteOpen && (
+                <div
+                  className="emote-tray"
+                  role="region"
+                  aria-label="Quick reactions"
+                >
+                  <div className="emote-grid">
+                    {QUICK_EMOTES.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="emote-chip"
+                        disabled={!online.connected}
+                        onClick={() => {
+                          setEmoteOpen(false);
+                          void online.sendEmote(item.id);
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="emote-mute-btn"
+                    aria-pressed={online.emotesMuted}
+                    onClick={online.toggleEmotesMuted}
+                  >
+                    {online.emotesMuted ? "Unmute reactions" : "Mute reactions"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {profileMenu}
           <button
             className="icon-button game-menu-trigger"
@@ -640,6 +771,7 @@ export default function GameBoard({
               key={player.id}
               player={player}
               mercyLimit={game.rules.eliminationHandLimit}
+              emote={online?.activeEmotes[player.id]}
               targetAction={
                 targetCard?.value === "wildTargetDraw2"
                   ? "Give two cards to"
@@ -1165,6 +1297,20 @@ export default function GameBoard({
                 {soundOn && audioStatus === "ready" ? "On" : "Off"}
               </b>
             </button>
+            {online && (
+              <button
+                className="game-sound-control"
+                aria-label={
+                  online.emotesMuted ? "Enable reactions" : "Mute reactions"
+                }
+                aria-pressed={!online.emotesMuted}
+                onClick={online.toggleEmotesMuted}
+              >
+                <MessageSquare size={19} />
+                <span>Reactions</span>
+                <b aria-hidden="true">{online.emotesMuted ? "Off" : "On"}</b>
+              </button>
+            )}
 
             <label className="game-sort-control">
               <Layers aria-hidden="true" />

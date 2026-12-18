@@ -234,11 +234,101 @@
   font-size: 24px;
   font-weight: 750;
 }
+.launch-path-hint {
+  margin: 8px 0 0;
+  color: #dbe9ff;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+.launch-rooms-heading {
+  margin: 14px 0 6px;
+  color: #cfe1ff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+}
 .launch-rooms {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  margin-top: 0;
+}
+.launch-onboarding {
   margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #b1d1ff44;
+  background: #081e46cc;
+  color: #fff7e7;
+  text-align: left;
+}
+.launch-onboarding-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.launch-onboarding-step {
+  color: #ffd45a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.launch-onboarding-skip,
+.launch-onboarding-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #b1d1ff44;
+  background: transparent;
+  color: #fff7e7;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.launch-onboarding-next {
+  border-color: #ffd45a;
+  background: #ffd45a;
+  color: #2f2005;
+}
+.launch-onboarding-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.launch-onboarding-body {
+  margin: 4px 0 10px;
+  color: #dceaff;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.launch-onboarding-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.launch-onboarding-dots {
+  display: flex;
+  gap: 5px;
+}
+.launch-onboarding-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b1d1ff44;
+}
+.launch-onboarding-dots span.is-active {
+  width: 16px;
+  border-radius: 999px;
+  background: #ffd45a;
 }
 .launch-screen .launch-rooms .button {
   min-height: 52px;

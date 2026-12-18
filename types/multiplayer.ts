@@ -172,6 +172,16 @@ export interface DismissFriendInvitePayload {
   inviteId: string;
 }
 
+export type QuickEmoteId = "nice" | "uno" | "oof" | "hurry" | "oops" | "gg";
+
+export interface RoomEmoteEvent {
+  roomId: string;
+  playerId: string;
+  playerName: string;
+  emote: QuickEmoteId;
+  sentAt: number;
+}
+
 export type FriendPresenceState = "offline" | "online" | "playing";
 
 export interface AckSuccess<T> {
