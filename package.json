@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "agent": "tsx agent/agent.ts",
     "dev": "concurrently \"npm run dev:web\" \"npm run dev:socket\"",
     "dev:web": "next dev --webpack --port 3004",
     "dev:socket": "tsx watch --include \"lib/**/*.ts\" --include \"types/**/*.ts\" server/socketServer.ts",
@@ -22,7 +21,6 @@
     "check:audio": "tsx scripts/check-audio.ts"
   },
   "dependencies": {
-    "clsx": "^2.1.1",
     "lucide-react": "^1.7.0",
     "next": "16.5.0",
     "react": "19.2.3",
@@ -30,7 +28,6 @@
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
     "sonner": "^2.0.7",
-    "tailwind-merge": "^3.5.0",
     "tsx": "^4.20.5",
     "zod": "^4.6.7"
   },

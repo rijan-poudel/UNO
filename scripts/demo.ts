@@ -1,21 +1,21 @@
 // ============================================================
-// demo.ts
+// scripts/demo.ts
 // A self-contained walkthrough of the UNO engine.
 //
-// Run from the project root (after ts-node or tsx is available):
-//   npx tsx uno/demo.ts
+// Run from the project root:
+//   npx tsx scripts/demo.ts
 //
 // This script initialises a 3-player game (2 humans + 1 bot),
 // runs the bot through several turns, and prints evolving state.
 // ============================================================
 
-import { initializeGame } from './lib/gameSetup';
-import { canPlayCard, getPlayableCards } from './lib/gameRules';
-import { playCard, drawOneCard, drawRequiredCards, passTurn, declareUno } from './lib/gameActions';
-import { getBotMove, getBotPreferredColor } from './lib/botSupport';
-import { getNextPlayerIndex } from './lib/turns';
-import type { GameState } from './types/game';
-import type { CardColor } from './types/card';
+import { initializeGame } from '../lib/gameSetup';
+import { canPlayCard, getPlayableCards } from '../lib/gameRules';
+import { playCard, drawOneCard, drawRequiredCards, passTurn, declareUno } from '../lib/gameActions';
+import { getBotMove, getBotPreferredColor } from '../lib/botSupport';
+import { getNextPlayerIndex } from '../lib/turns';
+import type { GameState } from '../types/game';
+import type { CardColor } from '../types/card';
 
 // ── Pretty-print helpers ──────────────────────────────────────────────────────
 

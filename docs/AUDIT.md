@@ -185,3 +185,22 @@ Audit conducted against commit `501d1c2` (`main`) by direct code inspection, sta
 - **E2E tests in CI**:
   - `.github/workflows/ci.yml` runs `lint`, `check:types`, `check:game`, `check:audio`, `check:multiplayer` (Node socket client), and `build`, plus `npm audit --omit=dev`.
   - Browser E2E (`scripts/test-multiplayer-browser.mjs` and `scripts/test-full-journey.mjs`) is **not wired into `.github/workflows/ci.yml`** (`browser-preview.yml` only runs `test-full-journey.mjs` manually or on path changes, and does not run multi-browser online room flows).
+
+---
+
+## 10. Open Pull Request Triage & Lint Advisory Note
+
+> Triage performed without merging any PRs.
+
+| PR | Title | CI `check` Status | Recommendation | Rationale |
+| :--- | :--- | :--- | :--- | :--- |
+| **#2** | `chore(deps): bump the workflow-updates group with 2 updates` | `SUCCESS` | **Merge** | GitHub Actions workflow action bumps; CI passes cleanly. |
+| **#4** | `chore(deps-dev): bump typescript from 5.9.3 to 7.0.2` | `FAILURE` | **Close** | Major TypeScript 7 upgrade fails `check` and breaks `@typescript-eslint` / Next 16 compatibility; stay on TypeScript 5.x. |
+| **#5** | `chore(deps-dev): bump concurrently from 9.2.5 to 10.1.0` | `SUCCESS` | **Merge** | Dev-only process runner used by `npm run dev`; CI passes cleanly. |
+| **#6** | `chore(deps): bump the patch-and-minor group across 1 directory with 15 updates` | `FAILURE` | **Close / Rebase** | Fails CI on base `main` and conflicts with updated `package.json` / `package-lock.json` (`zod`, `@types/node`, Vitest/Playwright, `npm audit fix`); close or ask Dependabot to rebase on the new `main`. |
+
+### Lint / `npm audit` Advisory Resolution
+
+- Non-forced `npm audit fix` (without `--force`) upgraded `@typescript-eslint/*` to `8.76.0`, `cross-spawn` to `7.1.2`, `semver`, and `minimatch` while preserving `eslint@9` and `eslint-config-next@16.5.0`.
+- Both `npm audit --omit=dev` and `npm audit` now report **0 vulnerabilities**.
+
