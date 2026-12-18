@@ -175,6 +175,7 @@ export default function GameBoard({
   const [returningToLobby, setReturningToLobby] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
   const emoteBoxRef = useRef<HTMLDivElement>(null);
+  const emoteTriggerRef = useRef<HTMLButtonElement>(null);
   const [draggingCard, setDraggingCard] = useState<"lifting" | "ready" | null>(
     null,
   );
@@ -257,7 +258,10 @@ export default function GameBoard({
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setEmoteOpen(false);
+      if (event.key === "Escape") {
+        setEmoteOpen(false);
+        emoteTriggerRef.current?.focus({ preventScroll: true });
+      }
     };
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
@@ -451,6 +455,10 @@ export default function GameBoard({
         event.preventDefault();
         primeTableAudioFromUserGesture();
         api.sayUno(localPlayerIndex);
+      }
+      if (event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        setMenu(true);
       }
     }
     window.addEventListener("keydown", onKey);
@@ -695,6 +703,7 @@ export default function GameBoard({
           {online && !winner && (
             <div className="emote-picker-wrap" ref={emoteBoxRef}>
               <button
+                ref={emoteTriggerRef}
                 type="button"
                 className="icon-button emote-trigger"
                 aria-label="Quick reactions"
@@ -752,7 +761,8 @@ export default function GameBoard({
           <button
             className="icon-button game-menu-trigger"
             aria-label="Game menu"
-            title="Game menu"
+            aria-keyshortcuts="M"
+            title="Game menu (M)"
             onClick={() => setMenu(true)}
           >
             <Menu size={24} strokeWidth={2.8} aria-hidden="true" />
@@ -900,9 +910,24 @@ export default function GameBoard({
                 )}
             </div>
           </div>
-          <div className="sr-only" role="status">
-            {describeGameAction(game)}
+          <div
+            className="sr-only"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {`${describeGameAction(game)} Turn ${game.turnCount}.`}
           </div>
+          {online && (
+            <div
+              className="sr-only"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              {online.log[0] ?? ""}
+            </div>
+          )}
           {"wildPickerPlayerName" in api &&
             api.wildPickerPlayerName &&
             !pendingWild && (
@@ -911,7 +936,9 @@ export default function GameBoard({
               </div>
             )}
           <div className="sr-only">
-            <h1 aria-live="polite">{turnTitle}</h1>
+            <h1 aria-live="polite" aria-atomic="true">
+              {turnTitle}
+            </h1>
             <span>
               {game.rules.gameMode === "all_wild"
                 ? "Every card is playable without matching a color"

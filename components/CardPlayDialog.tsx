@@ -45,7 +45,7 @@ export default function CardPlayDialog({
           : "Play the matching card first. The second sets the color."}
       </p>
       <div className="card-play-options">
-        {distinctChoices.map((choice) => {
+        {distinctChoices.map((choice, index) => {
           const callUno = mustDeclareUno && !saidUno && choice.remaining === 1;
           const label = choice.secondCardId
             ? "Play both"
@@ -53,6 +53,7 @@ export default function CardPlayDialog({
           return (
             <button
               type="button"
+              autoFocus={index === 0}
               className="card-play-option"
               key={`${choice.cards[0].id}:${choice.secondCardId ?? card.id}`}
               onClick={() =>
