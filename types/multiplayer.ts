@@ -115,6 +115,11 @@ export interface JoinRoomPayload {
   roomId: string;
   playerName: string;
   deviceId: string;
+  reconnectToken?: string;
+}
+
+export interface ServerShutdownPayload {
+  message: string;
 }
 
 export interface StartRoomPayload {

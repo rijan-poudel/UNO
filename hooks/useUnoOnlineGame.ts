@@ -73,8 +73,20 @@ function getOrCreateFriendCode(): string {
 
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let nextCode = '';
-    for (let i = 0; i < 8; i += 1) {
-      nextCode += alphabet[Math.floor(Math.random() * alphabet.length)];
+    if (
+      typeof crypto !== 'undefined' &&
+      typeof crypto.getRandomValues === 'function'
+    ) {
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      nextCode = Array.from(
+        bytes,
+        (byte) => alphabet[byte % alphabet.length],
+      ).join('');
+    } else {
+      for (let i = 0; i < 8; i += 1) {
+        nextCode += alphabet[Math.floor(Math.random() * alphabet.length)];
+      }
     }
     window.localStorage.setItem(ONLINE_FRIEND_CODE_KEY, nextCode);
     return nextCode;
@@ -113,6 +125,7 @@ export {
 export function useUnoOnlineGame() {
   const socketRef = useRef<Socket | null>(null);
   const roomSession = useRef<RoomSession | null | undefined>(undefined);
+  const reconnectTokenRef = useRef<string | undefined>(undefined);
   const pendingWildPlay = useRef<{
     cardId: string;
     options: PlayOptions;
@@ -171,7 +184,11 @@ export function useUnoOnlineGame() {
 
     const socket = io(socketUrl, {
       transports: ['websocket'],
-      auth: { protocolVersion: 2, avatarId: getPlayerAvatar() },
+      auth: {
+        protocolVersion: 2,
+        supportsReconnectToken: true,
+        avatarId: getPlayerAvatar(),
+      },
     });
 
     socketRef.current = socket;
@@ -183,6 +200,9 @@ export function useUnoOnlineGame() {
         roomSession.current,
       );
       if (saved) {
+        if (saved.reconnectToken) {
+          reconnectTokenRef.current = saved.reconnectToken;
+        }
         const revision = ++membershipRevision.current;
         socket.timeout(6000).emit(
           'room:join',
@@ -190,10 +210,17 @@ export function useUnoOnlineGame() {
             roomId: saved.roomId,
             playerName: getPlayerName(saved.playerName || 'You'),
             deviceId,
+            ...(saved.reconnectToken
+              ? { reconnectToken: saved.reconnectToken }
+              : {}),
           },
           (
             error: Error | null,
-            ack?: Ack<{ room: RoomSnapshot; playerId: string }>,
+            ack?: Ack<{
+              room: RoomSnapshot;
+              playerId: string;
+              reconnectToken?: string;
+            }>,
           ) => {
             if (
               discardStaleMembership(
@@ -206,6 +233,7 @@ export function useUnoOnlineGame() {
               // A vanished server/room ends this session; don't send actions with stale membership.
               membershipRevision.current++;
               roomSession.current = null;
+              reconnectTokenRef.current = undefined;
               pendingWildPlay.current = null;
               try {
                 sessionStorage.removeItem(ACTIVE_ROOM_KEY);
@@ -225,6 +253,9 @@ export function useUnoOnlineGame() {
                     : 'Could not restore your table.',
               }));
               return;
+            }
+            if (ack.data.reconnectToken) {
+              reconnectTokenRef.current = ack.data.reconnectToken;
             }
             setState((prev) => {
               const nextRoom = reconcileAcquisitionAck(
@@ -264,6 +295,16 @@ export function useUnoOnlineGame() {
       setState((prev) => ({ ...prev, connected: false }));
     });
 
+    socket.on('server:shutdown', (payload?: { message?: string }) => {
+      setState((prev) => ({
+        ...prev,
+        connected: false,
+        error:
+          payload?.message ??
+          'The table server is restarting. Reconnecting shortly…',
+      }));
+    });
+
     socket.on('room:update', (room: RoomSnapshot) => {
       setState((prev) => {
         // Late bot/action broadcasts cannot re-open a table after leaving.
@@ -298,6 +339,7 @@ export function useUnoOnlineGame() {
     socket.on('room:kicked', (payload?: { message?: string }) => {
       membershipRevision.current++;
       roomSession.current = null;
+      reconnectTokenRef.current = undefined;
       pendingWildPlay.current = null;
       try {
         sessionStorage.removeItem(ACTIVE_ROOM_KEY);
@@ -422,6 +464,7 @@ export function useUnoOnlineGame() {
     if (!state.room || !state.playerId) {
       if (state.room === null) {
         roomSession.current = null;
+        reconnectTokenRef.current = undefined;
       }
       return;
     }
@@ -430,6 +473,9 @@ export function useUnoOnlineGame() {
       playerName:
         state.room.players.find((p) => p.playerId === state.playerId)?.name ??
         'You',
+      ...(reconnectTokenRef.current
+        ? { reconnectToken: reconnectTokenRef.current }
+        : {}),
     };
     try {
       sessionStorage.setItem(
@@ -564,15 +610,16 @@ export function useUnoOnlineGame() {
       pendingOps.current.add('room:acquisition');
       try {
         const revision = ++membershipRevision.current;
-        const ack = await callAck<{ room: RoomSnapshot; playerId: string }>(
-          'room:create',
-          {
-            playerName,
-            deviceId,
-            rules,
-            profileId: getProfileIdForRules(rules),
-          },
-        );
+        const ack = await callAck<{
+          room: RoomSnapshot;
+          playerId: string;
+          reconnectToken?: string;
+        }>('room:create', {
+          playerName,
+          deviceId,
+          rules,
+          profileId: getProfileIdForRules(rules),
+        });
         if (
           discardStaleMembership(revision, ack.ok ? ack.data.room : undefined)
         )
@@ -580,6 +627,9 @@ export function useUnoOnlineGame() {
         if (!ack.ok) {
           setState((prev) => ({ ...prev, error: ack.error }));
           return false;
+        }
+        if (ack.data.reconnectToken) {
+          reconnectTokenRef.current = ack.data.reconnectToken;
         }
 
         setState((prev) => {
@@ -648,10 +698,18 @@ export function useUnoOnlineGame() {
       pendingOps.current.add('room:acquisition');
       try {
         const revision = ++membershipRevision.current;
-        const ack = await callAck<{ room: RoomSnapshot; playerId: string }>(
-          'room:join',
-          { roomId, playerName, deviceId },
-        );
+        const ack = await callAck<{
+          room: RoomSnapshot;
+          playerId: string;
+          reconnectToken?: string;
+        }>('room:join', {
+          roomId,
+          playerName,
+          deviceId,
+          ...(reconnectTokenRef.current
+            ? { reconnectToken: reconnectTokenRef.current }
+            : {}),
+        });
         if (
           discardStaleMembership(revision, ack.ok ? ack.data.room : undefined)
         )
@@ -659,6 +717,9 @@ export function useUnoOnlineGame() {
         if (!ack.ok) {
           setState((prev) => ({ ...prev, error: ack.error }));
           return false;
+        }
+        if (ack.data.reconnectToken) {
+          reconnectTokenRef.current = ack.data.reconnectToken;
         }
 
         setState((prev) => {
@@ -874,6 +935,7 @@ export function useUnoOnlineGame() {
           room: RoomSnapshot;
           playerId: string;
           invite: FriendInvite;
+          reconnectToken?: string;
         }>('friend:invite', {
           targetFriendCode: code,
           playerName,
@@ -887,6 +949,9 @@ export function useUnoOnlineGame() {
         if (!ack.ok) {
           setState((prev) => ({ ...prev, error: ack.error }));
           return false;
+        }
+        if (ack.data.reconnectToken) {
+          reconnectTokenRef.current = ack.data.reconnectToken;
         }
 
         setState((prev) => {
@@ -937,15 +1002,16 @@ export function useUnoOnlineGame() {
       pendingOps.current.add('room:acquisition');
       try {
         const revision = ++membershipRevision.current;
-        const ack = await callAck<{ room: RoomSnapshot; playerId: string }>(
-          'friend:invite:accept',
-          {
-            inviteId,
-            playerName,
-            deviceId,
-            friendCode,
-          },
-        );
+        const ack = await callAck<{
+          room: RoomSnapshot;
+          playerId: string;
+          reconnectToken?: string;
+        }>('friend:invite:accept', {
+          inviteId,
+          playerName,
+          deviceId,
+          friendCode,
+        });
         if (
           discardStaleMembership(revision, ack.ok ? ack.data.room : undefined)
         )
@@ -960,6 +1026,9 @@ export function useUnoOnlineGame() {
             error: ack.error,
           }));
           return false;
+        }
+        if (ack.data.reconnectToken) {
+          reconnectTokenRef.current = ack.data.reconnectToken;
         }
 
         setState((prev) => {
@@ -1025,6 +1094,7 @@ export function useUnoOnlineGame() {
   const leaveRoom = useCallback(async () => {
     membershipRevision.current++;
     roomSession.current = null;
+    reconnectTokenRef.current = undefined;
     pendingWildPlay.current = null;
     pendingOps.current.clear();
     const roomId = state.room?.roomId;

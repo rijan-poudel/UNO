@@ -1,0 +1,72 @@
+// Sliding-window per-socket rate limiter for Socket.IO handlers.
+export type RateBucket = 'room' | 'social' | 'action' | 'default';
+
+interface BucketConfig {
+  limit: number;
+  windowMs: number;
+}
+
+const isProduction = process.env.NODE_ENV === 'production';
+
+const DEFAULT_CONFIGS: Record<RateBucket, BucketConfig> = {
+  room: {
+    limit: Number(process.env.UNO_RATE_LIMIT_ROOM ?? (isProduction ? 25 : 250)),
+    windowMs: 10_000,
+  },
+  social: {
+    limit: Number(
+      process.env.UNO_RATE_LIMIT_SOCIAL ?? (isProduction ? 30 : 120),
+    ),
+    windowMs: 10_000,
+  },
+  action: {
+    limit: Number(
+      process.env.UNO_RATE_LIMIT_ACTION ?? (isProduction ? 120 : 500),
+    ),
+    windowMs: 5_000,
+  },
+  default: {
+    limit: Number(
+      process.env.UNO_RATE_LIMIT_DEFAULT ?? (isProduction ? 60 : 250),
+    ),
+    windowMs: 10_000,
+  },
+};
+
+export class SocketRateLimiter {
+  private readonly hits = new Map<string, number[]>();
+
+  consume(socketId: string, bucket: RateBucket, now = Date.now()): void {
+    const config = DEFAULT_CONFIGS[bucket];
+    if (!Number.isFinite(config.limit) || config.limit <= 0) return;
+
+    const key = `${socketId}:${bucket}`;
+    const cutoff = now - config.windowMs;
+    const timestamps = (this.hits.get(key) ?? []).filter((t) => t > cutoff);
+
+    if (timestamps.length >= config.limit) {
+      this.hits.set(key, timestamps);
+      throw new Error('Too many requests. Please slow down a moment.');
+    }
+
+    timestamps.push(now);
+    this.hits.set(key, timestamps);
+  }
+
+  clearSocket(socketId: string): void {
+    for (const bucket of ['room', 'social', 'action', 'default'] as const) {
+      this.hits.delete(`${socketId}:${bucket}`);
+    }
+  }
+
+  prune(now = Date.now()): void {
+    for (const [key, timestamps] of this.hits) {
+      const bucket = (key.split(':').at(-1) ?? 'default') as RateBucket;
+      const windowMs = (DEFAULT_CONFIGS[bucket] ?? DEFAULT_CONFIGS.default)
+        .windowMs;
+      const fresh = timestamps.filter((t) => t > now - windowMs);
+      if (fresh.length === 0) this.hits.delete(key);
+      else this.hits.set(key, fresh);
+    }
+  }
+}

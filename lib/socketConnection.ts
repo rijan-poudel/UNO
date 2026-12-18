@@ -41,6 +41,7 @@ export function resolveSocketEndpoint(
 export interface RoomSession {
   roomId: string;
   playerName?: string;
+  reconnectToken?: string;
 }
 
 /** A live session survives blocked storage; null explicitly suppresses recovery after leaving. */
@@ -57,6 +58,9 @@ export function readRoomSession(
       roomId: saved.roomId,
       ...(typeof saved.playerName === 'string'
         ? { playerName: saved.playerName.trim().slice(0, 18) }
+        : {}),
+      ...(typeof saved.reconnectToken === 'string' && saved.reconnectToken.trim()
+        ? { reconnectToken: saved.reconnectToken.trim().slice(0, 128) }
         : {}),
     };
   } catch {
