@@ -674,11 +674,17 @@ export function useUnoGame(paused = false) {
       !!game && !!localPlayer && !localPlayer.isBot
         ? canChallengeWild4(game, localPlayerIndex)
         : false,
+    isAway: !!(
+      game &&
+      localPlayer &&
+      game.autoPlayPlayerIds?.includes(localPlayer.id)
+    ),
     // Actions
     startGame,
     startRematch,
     savedGame,
     resumeGame,
+    resumeControl,
     selectCard,
     confirmWildColor,
     cancelWild,

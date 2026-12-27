@@ -146,6 +146,7 @@ export default function GameBoard({
     drawnThisTurn,
     canPass,
     canChallenge,
+    isAway,
   } = api;
   const phonePortrait = usePhonePortrait();
   const root = useRef<HTMLDivElement>(null);
@@ -160,7 +161,29 @@ export default function GameBoard({
   const [history, setHistory] = useState(false);
   const [seenLogHead, setSeenLogHead] = useState<string | null>(null);
   const [tableFlipping, setTableFlipping] = useState(false);
+  const [unoFlash, setUnoFlash] = useState(false);
   const lastFlipSide = useRef(game?.flipSide);
+  const lastUnoKey = useRef<string | null>(null);
+  useEffect(() => {
+    const action = game?.lastAction;
+    if (
+      !action ||
+      !(
+        action.type === "declareUno" ||
+        (action.type === "play" && action.declaredUno)
+      )
+    )
+      return;
+    const key = `${game?.turnCount}:${action.type}:${action.playerId}`;
+    if (lastUnoKey.current === key) return;
+    lastUnoKey.current = key;
+    const start = setTimeout(() => setUnoFlash(true), 0);
+    const stop = setTimeout(() => setUnoFlash(false), 620);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(stop);
+    };
+  }, [game?.lastAction, game?.turnCount]);
   useEffect(() => {
     const side = game?.flipSide;
     if (side && lastFlipSide.current && side !== lastFlipSide.current) {
@@ -682,7 +705,7 @@ export default function GameBoard({
       : (blockedReason ?? "");
   return (
     <div
-      className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""} ${tableFlipping ? "table-flipping" : ""}`}
+      className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""} ${tableFlipping ? "table-flipping" : ""} ${unoFlash ? "table-uno-flash" : ""}`}
       data-flip-side={
         game.rules.gameMode === "flip" ? (game.flipSide ?? "light") : undefined
       }
@@ -868,6 +891,18 @@ export default function GameBoard({
         <div className="reconnect-banner" role="status">
           <span className="reconnect-dot" aria-hidden="true" />
           <span>Reconnecting to your table… Your seat is saved.</span>
+        </div>
+      )}
+      {isAway && !winner && (
+        <div className="away-banner" role="status" aria-live="polite">
+          <span>You’re away · a bot is playing your hand</span>
+          <button
+            type="button"
+            className="away-resume-btn"
+            onClick={() => api.resumeControl()}
+          >
+            I’m back
+          </button>
         </div>
       )}
       {online?.error && (

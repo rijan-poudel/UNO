@@ -1642,10 +1642,16 @@ export function useUnoOnlineGame() {
       !!game && !!localPlayer && !localPlayer.isBot
         ? canChallengeWild4(game, localPlayerIndex)
         : false,
+    isAway: !!(
+      game &&
+      localPlayer &&
+      game.autoPlayPlayerIds?.includes(localPlayer.id)
+    ),
     selectCard,
     confirmWildColor,
     cancelWild,
     challengeWild4,
+    resumeControl,
     drawCard,
     pass,
     sayUno,
