@@ -6,7 +6,7 @@ A responsive multiplayer UNO game for solo play against bots or private online r
 
 ![UNO gameplay preview showing Classic UNO, No Mercy, and live cut-paper card play](docs/screenshots/uno-hero.gif)
 
-*Captured directly from the live Next.js build (`1280×720`).*
+_Captured directly from the live Next.js build (`1280×720`)._
 
 ## Quickstart
 
@@ -21,7 +21,7 @@ Open **[http://localhost:3004](http://localhost:3004)**. The Next.js frontend ru
 
 ## Highlights
 
-- **Three game editions + house rules**: **Classic UNO**, **UNO Show ’Em No Mercy** (Mercy Rule knockouts, draw stacking, Color Roulette), and **UNO All Wild**, plus customizable rule profiles and end-to-end **pair play**.
+- **Four game editions + house rules**: **Classic UNO**, **UNO Show ’Em No Mercy** (Mercy Rule knockouts, draw stacking, Color Roulette), **UNO All Wild**, and **UNO Flip** (112 double-sided Light/Dark cards with 3D table-flip animation), plus customizable rule profiles, **Wild Draw Four challenge**, **official points match**, **2v2 Teams**, and end-to-end **pair play**.
 - **Smart local & online bots**: Casual, Standard, and Tactical bot levels with public-info strategy, pair-play support, and catchable missed UNO calls.
 - **Private 6-seat online rooms**: Room codes, friend codes & invites, private per-player hands (never leaking opponent cards), `reconnectToken` session recovery, quick table reactions (mutable & rate-limited), and cold-start `/health` server wake UX.
 - **Cut-paper craft & accessibility**: crisp SVG cut-paper cards, reduced-motion parity, roving keyboard navigation (`D` draw, `P` pass, `U` UNO, `M` menu), and live-region screen-reader turn announcements.
@@ -54,4 +54,8 @@ npm run test:e2e
 - [Engineering Architecture](docs/ARCHITECTURE.md)
 - [Product Case Study](docs/CASE_STUDY.md)
 - [Repository Audit & PR Triage](docs/AUDIT.md)
-- [Product Spec](PRODUCT.md) · [Design System](DESIGN.md) · [Agent Guidelines](AGENTS.md)
+- [Product Spec](PRODUCT.md) · [Design System](DESIGN.md) · [Agent Guidelines](AGENTS.md) · [Contributing](CONTRIBUTING.md)
+
+## Disclaimer
+
+This is an independent, free-to-play fan-made card game project built for fun and learning. It is not affiliated with, endorsed by, or sponsored by Mattel, Inc. UNO is a trademark of Mattel, Inc.

@@ -1,7 +1,7 @@
 /**
  * Client-side audio preferences (not synced across devices).
  * - Card effects: a cached recording with an immediate Web Audio fallback.
- * - Voice: clips in /public/audios/ (see lib/audiosRegistry.ts).
+ * - Voice: trimmed clips in /public/audio/voice/ (see lib/audiosRegistry.ts).
  */
 
 export const AUDIO_SETTINGS_KEY = 'uno.settings.audio';

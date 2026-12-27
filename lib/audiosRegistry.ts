@@ -11,7 +11,7 @@ const EXTS = ['mp3'] as const;
  * Each stem → one or more exact BaseNames as returned by the filesystem (no extension).
  */
 export const STEM_TO_AUDIOS: Record<string, readonly string[]> = {
-  // Base in-game action clips currently available in /public/audios
+  // Base in-game action clips generated from assets/audio-src into /public/audio/voice
   skip: ['Skip'],
   reverse: ['Reverse'],
   plus_two: ['plustwo', 'Draw two!'],

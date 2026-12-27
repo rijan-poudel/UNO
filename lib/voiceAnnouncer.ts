@@ -1,7 +1,7 @@
 /**
  * Arcade-style voice announcer for UNO.
  *
- * Uses your clips in `public/audios/` — exact filenames are mapped in `audiosRegistry.ts`.
+ * Uses trimmed clips in `public/audio/voice/` — exact filenames are mapped in `audiosRegistry.ts`.
  *
  * Audience:
  * - `room` — every client that has the game open (synced by shared game state + same seed).
