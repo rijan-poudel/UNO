@@ -10,6 +10,7 @@ import './check-saved-round';
 import './check-game-view';
 import './check-bot-difficulty';
 import './check-table-score';
+import './check-points-match';
 import './check-turn-cue';
 import './check-lobby';
 import './check-entry';

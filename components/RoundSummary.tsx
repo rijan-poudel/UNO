@@ -1,7 +1,8 @@
-// Completed-round table wins, with actual terminal hand counts available.
+// Completed-round table results, with actual terminal hand counts available.
 "use client";
 import { Layers, Trophy } from "lucide-react";
 import type { GameState } from "../types/game";
+import { getHandPoints } from "../lib/cardPoints";
 import PlayerAvatar from "./PlayerAvatar";
 import UnoCard from "./UnoCard";
 import TableScoreCard from "./TableScoreCard";
@@ -19,11 +20,13 @@ export default function RoundSummary({
     winner,
     ...game.players.filter((player) => player.id !== winner.id),
   ];
+  const pointsMatch = game.rules.scoring === "points";
+  const gained = game.tableScore?.lastRoundPoints?.[winner.id] ?? 0;
   const finish = (
     <div className="round-scorecard">
       <div className="scorecard-heading">
         <h3>At the finish</h3>
-        <span>Cards left</span>
+        <span>{pointsMatch ? "Points held" : "Cards left"}</span>
       </div>
       <ul>
         {players.map((player) => (
@@ -48,11 +51,28 @@ export default function RoundSummary({
               aria-label={
                 player.eliminated
                   ? "Knocked out"
-                  : `${player.hand.length} ${player.hand.length === 1 ? "card" : "cards"} left`
+                  : pointsMatch
+                    ? player.id === winner.id
+                      ? `${gained} points won`
+                      : `${getHandPoints(player.hand, game.rules.gameMode)} points left in hand`
+                    : `${player.hand.length} ${player.hand.length === 1 ? "card" : "cards"} left`
               }
             >
               {player.eliminated ? (
                 <span className="result-player-out">Out</span>
+              ) : pointsMatch ? (
+                <>
+                  {player.id === winner.id ? (
+                    <Trophy size={16} aria-hidden="true" />
+                  ) : (
+                    <Layers size={16} aria-hidden="true" />
+                  )}
+                  <strong>
+                    {player.id === winner.id
+                      ? gained
+                      : getHandPoints(player.hand, game.rules.gameMode)}
+                  </strong>
+                </>
               ) : (
                 <>
                   {player.id === winner.id ? (
@@ -95,6 +115,15 @@ export default function RoundSummary({
         />
         <Trophy className="winner-crown" size={27} />
       </div>
+      {pointsMatch && game.tableScore?.points && (
+        <p className="round-finish-reason round-points-taken">
+          {winner.id === localPlayerId ? "You take" : `${winner.name} takes`}{" "}
+          <strong>{gained}</strong> {gained === 1 ? "point" : "points"}
+          {game.tableScore.matchWinnerId
+            ? " and the match."
+            : " from the table."}
+        </p>
+      )}
       {winner.hand.length > 0 &&
         game.players.every(
           (player) => player.id === winner.id || player.eliminated,
@@ -105,9 +134,14 @@ export default function RoundSummary({
             score={game.tableScore}
             players={game.players}
             localPlayerId={localPlayerId}
+            pointsTarget={game.rules.pointsTarget}
           />
           <details className="setup-disclosure">
-            <summary>Cards left this round</summary>
+            <summary>
+              {pointsMatch
+                ? "Card points left this round"
+                : "Cards left this round"}
+            </summary>
             {finish}
           </details>
         </>

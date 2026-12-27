@@ -17,7 +17,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { GameRules } from "../types/rules";
+import { defaultRules, type GameRules } from "../types/rules";
 import {
   ORIGINAL_MODES,
   matchesPreset,
@@ -123,6 +123,9 @@ export default function RuleProfileManager({
       const result = await onChange({
         ...profile.rules,
         botDifficulty: rules.botDifficulty ?? "standard",
+        // The match format belongs to the table, not the edition being picked.
+        scoring: rules.scoring ?? "wins",
+        pointsTarget: rules.pointsTarget ?? defaultRules.pointsTarget,
       });
       if (result === false) {
         setActiveProfileId(previousId);

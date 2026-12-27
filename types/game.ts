@@ -54,11 +54,20 @@ export type LastAction =
 
 // ── Game State ────────────────────────────────────────────────────────────────
 
-/** Completed-round wins for the current crew, not official card points. */
+/**
+ * Completed-round wins for the current crew, plus an optional official points
+ * match. Wins are a tally; points follow Mattel's card values.
+ */
 export interface TableScore {
   completedRounds: number;
   wins: Record<string, number>;
   lastRoundId: string | null;
+  /** Card points won so far; present only while a points match is played. */
+  points?: Record<string, number>;
+  /** Points the last round was worth, keyed by its winner. */
+  lastRoundPoints?: Record<string, number>;
+  /** The player who reached the target; absent until the match is decided. */
+  matchWinnerId?: string;
 }
 
 /**

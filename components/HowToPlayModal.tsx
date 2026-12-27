@@ -412,6 +412,15 @@ function ClassicHowToPlayModal({
                   Players take turns in a <strong>circle</strong> putting 1 card
                   onto the pile.{" "}
                   <strong>First person to empty their hand wins!</strong>
+                  {rules.scoring === "points" && (
+                    <>
+                      {" "}
+                      Each round’s winner takes the points left in every other
+                      hand. First to{" "}
+                      <strong>{rules.pointsTarget} points</strong> wins the
+                      match.
+                    </>
+                  )}
                 </p>
               </div>
             )}

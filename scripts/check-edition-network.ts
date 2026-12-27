@@ -46,6 +46,8 @@ async function main() {
           ...preset.rules,
           startingHandSize: 1,
           missedUnoDrawPenalty: 8,
+          scoring: 'points',
+          pointsTarget: 100,
         },
       });
       const roomId = created.room.roomId;
@@ -55,6 +57,12 @@ async function main() {
         'Original rules are canonical on create',
       );
       assert.equal(created.room.rules?.missedUnoDrawPenalty, 2);
+      assert.equal(
+        created.room.rules?.scoring,
+        'points',
+        'The match format travels with an original edition',
+      );
+      assert.equal(created.room.rules?.pointsTarget, 100);
       const ids = [created.playerId];
       for (let index = 1; index < sockets.length; index++) {
         ids.push(
@@ -147,6 +155,34 @@ async function main() {
         room.tableScore?.completedRounds,
         1,
         'Both empty-hand and Mercy wins count',
+      );
+      const winnerId = room.game.winnerId ?? '';
+      const banked = room.tableScore?.points?.[winnerId] ?? -1;
+      assert.ok(
+        Number.isSafeInteger(banked) && banked >= 0,
+        'The online winner banks the points left on the table',
+      );
+      assert.equal(room.tableScore?.lastRoundPoints?.[winnerId], banked);
+      assert.equal(
+        room.tableScore?.matchWinnerId,
+        banked >= 100 ? winnerId : undefined,
+        'Reaching the target ends an online match',
+      );
+      const zeros = Object.fromEntries(ids.map((id) => [id, 0]));
+      assert.deepEqual(
+        { ...zeros, ...room.tableScore?.points },
+        { ...zeros, [winnerId]: banked },
+        'Only the winner moves',
+      );
+      const rematch = (await request(sockets[0], 'room:start', { roomId }))
+        .room;
+      assert.equal(rematch.tableScore?.completedRounds, 1);
+      assert.deepEqual(
+        rematch.tableScore?.points,
+        banked >= 100 ? zeros : room.tableScore?.points,
+        banked >= 100
+          ? 'A decided match restarts online'
+          : 'A live match carries its points into the online rematch',
       );
       console.log(
         `${preset.label} online passed${rouletteSeen ? ', including recipient-owned roulette' : ''}.`,

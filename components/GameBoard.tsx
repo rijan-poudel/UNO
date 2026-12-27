@@ -1340,7 +1340,13 @@ export default function GameBoard({
       {winner && !exit && (
         <Modal
           title={
-            winner.id === localPlayer.id ? "You win." : `${winner.name} wins.`
+            game.tableScore?.matchWinnerId
+              ? winner.id === localPlayer.id
+                ? "You win the match."
+                : `${winner.name} wins the match.`
+              : winner.id === localPlayer.id
+                ? "You win."
+                : `${winner.name} wins.`
           }
           className={
             game.tableScore?.completedRounds
@@ -1393,7 +1399,9 @@ export default function GameBoard({
                   ? "Dealing cards…"
                   : online && (online.room?.players.length ?? 0) < 2
                     ? "Waiting for a player"
-                    : "One more round"}
+                    : game.tableScore?.matchWinnerId
+                      ? "New match"
+                      : "One more round"}
                 <ArrowRight size={18} />
               </button>
             ) : (

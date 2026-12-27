@@ -124,6 +124,17 @@ export interface GameRules {
 
   /** Maximum cards in hand before instant elimination (Mercy rule). 0 = disabled. */
   eliminationHandLimit: number;
+
+  // ── Scoring ─────────────────────────────────────────────────────────────
+  /**
+   * 'wins' keeps the per-table round tally. 'points' plays an official match:
+   * each round's winner takes the card points left in every other hand, and
+   * the first player to reach pointsTarget wins the match.
+   */
+  scoring: "wins" | "points";
+
+  /** Card points needed to win a points match. */
+  pointsTarget: number;
 }
 
 /** Sensible defaults matching standard UNO rules. */
@@ -149,6 +160,8 @@ export const defaultRules: GameRules = {
   canFinishWithActionCard: true,
   missedUnoDrawPenalty: 2,
   eliminationHandLimit: 0,
+  scoring: "wins",
+  pointsTarget: 500,
 };
 
 /** Immutable official Classic UNO rules. */

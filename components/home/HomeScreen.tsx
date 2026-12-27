@@ -34,6 +34,10 @@ interface Props {
   onCreateRoom: () => void;
   onRulesChange?: (rules: Partial<GameRules>) => void;
 }
+/** "1 card" or "2 cards": the resume line quotes a live hand. */
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
 const CLASSIC_TITLE_CARDS: Card[] = [
   { id: "title-blue", color: "blue", value: "5" },
   { id: "title-green", color: "green", value: "reverse" },
@@ -129,11 +133,12 @@ export default function HomeScreen(props: Props) {
               <span>
                 <strong>Resume your round</strong>
                 <small>
-                  {
+                  {counted(
                     props.savedGame.players.find((player) => !player.isBot)
-                      ?.hand.length
-                  }{" "}
-                  cards in hand · {props.savedGame.players.length} players
+                      ?.hand.length ?? 0,
+                    "card",
+                  )}{" "}
+                  in hand · {counted(props.savedGame.players.length, "player")}
                 </small>
               </span>
               <ArrowRight size={20} aria-hidden="true" />

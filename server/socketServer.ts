@@ -108,35 +108,43 @@ function resolveImmutableRules(
   rules?: Partial<GameRules>,
   profileId?: string,
 ): GameRules {
-  rules = validateGameRules(rules);
+  const validated = validateGameRules(rules);
+  // The match format travels with the table, not the edition.
+  const matchFormat = {
+    scoring: validated.scoring,
+    pointsTarget: validated.pointsTarget,
+  };
   if (profileId === 'classic') {
     return {
       ...CLASSIC_RULES,
-      botDifficulty: rules?.botDifficulty ?? 'standard',
-      maxPlayers: rules?.maxPlayers ?? 10,
+      ...matchFormat,
+      botDifficulty: validated.botDifficulty,
+      maxPlayers: validated.maxPlayers,
     };
   }
   if (profileId === 'no_mercy') {
     return {
       ...NO_MERCY_RULES,
-      botDifficulty: rules?.botDifficulty ?? 'standard',
-      maxPlayers: Math.min(6, rules?.maxPlayers ?? 6),
+      ...matchFormat,
+      botDifficulty: validated.botDifficulty,
+      maxPlayers: Math.min(6, validated.maxPlayers),
     };
   }
   if (profileId === 'all_wild') {
     return {
       ...ALL_WILD_RULES,
-      botDifficulty: rules?.botDifficulty ?? 'standard',
-      maxPlayers: rules?.maxPlayers ?? 10,
+      ...matchFormat,
+      botDifficulty: validated.botDifficulty,
+      maxPlayers: validated.maxPlayers,
     };
   }
   return validateGameRules({
-    ...(rules?.gameMode === 'no_mercy'
+    ...(validated.gameMode === 'no_mercy'
       ? NO_MERCY_RULES
-      : rules?.gameMode === 'all_wild'
+      : validated.gameMode === 'all_wild'
         ? ALL_WILD_RULES
         : defaultRules),
-    ...rules,
+    ...validated,
   });
 }
 

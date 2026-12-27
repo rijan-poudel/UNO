@@ -6,6 +6,7 @@ import {
   type GameRules,
 } from '../types/rules';
 import { MIN_SUPPORTED_MAX_PLAYERS } from './gameLimits';
+import { MAX_POINTS_TARGET, MIN_POINTS_TARGET } from './cardPoints';
 
 export function validateGameRules(input: unknown = {}): GameRules {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -76,6 +77,23 @@ export function validateGameRules(input: unknown = {}): GameRules {
         );
       }
       result.eliminationHandLimit = value;
+    } else if (key === 'scoring') {
+      if (value !== 'wins' && value !== 'points') {
+        throw new Error('Scoring must be round wins or a points match.');
+      }
+      result.scoring = value;
+    } else if (key === 'pointsTarget') {
+      if (
+        typeof value !== 'number' ||
+        !Number.isSafeInteger(value) ||
+        value < MIN_POINTS_TARGET ||
+        value > MAX_POINTS_TARGET
+      ) {
+        throw new Error(
+          `A points match must play to between ${MIN_POINTS_TARGET} and ${MAX_POINTS_TARGET.toLocaleString('en-US')} points.`,
+        );
+      }
+      result.pointsTarget = value;
     } else {
       if (typeof value !== 'boolean')
         throw new Error(`Rule ${key} must be true or false.`);

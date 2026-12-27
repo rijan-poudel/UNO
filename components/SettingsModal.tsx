@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  useId,
   type ReactNode,
 } from "react";
 import {
@@ -27,6 +28,7 @@ import {
 import type { GameRules } from "../types/rules";
 import { defaultRules } from "../types/rules";
 import { getTableMood } from "../lib/rulePresets";
+import { getPointsTargetOptions } from "../lib/cardPoints";
 import {
   getAudioSettings,
   getMusicContextSettings,
@@ -242,6 +244,7 @@ export default function SettingsModal({
   savingRules = false,
   onSetUpBots,
 }: Props) {
+  const matchHelpId = useId();
   const [tab, setTab] = useState<SettingsSection>(initialTab);
   const [progressOpen, setProgressOpen] = useState(false);
   const [help, setHelp] = useState(false);
@@ -394,6 +397,47 @@ export default function SettingsModal({
                   rules={rules}
                   onChange={onChange}
                 />
+                <label className="preference-row">
+                  <span>
+                    <strong>Match</strong>
+                    <small id={matchHelpId} className="sr-only">
+                      Most rounds won keeps a simple tally. A points match
+                      scores the cards left in every other hand each round;
+                      first to the target wins.
+                    </small>
+                  </span>
+                  <SettingSelect
+                    className="match-format-select"
+                    aria-label="How the table is won"
+                    aria-describedby={matchHelpId}
+                    value={
+                      rules.scoring === "points"
+                        ? (rules.pointsTarget ?? defaultRules.pointsTarget)
+                        : "wins"
+                    }
+                    onChange={(e) =>
+                      onChange(
+                        e.target.value === "wins"
+                          ? { ...rules, scoring: "wins" }
+                          : {
+                              ...rules,
+                              scoring: "points",
+                              pointsTarget: Number(e.target.value),
+                            },
+                      )
+                    }
+                  >
+                    <option value="wins">Most rounds won</option>
+                    {getPointsTargetOptions(
+                      rules.gameMode ?? defaultRules.gameMode,
+                      rules.pointsTarget ?? defaultRules.pointsTarget,
+                    ).map((n) => (
+                      <option key={n} value={n}>
+                        Points to {n.toLocaleString("en-US")}
+                      </option>
+                    ))}
+                  </SettingSelect>
+                </label>
                 <RuleProfileManager rules={rules} onChange={onChange}>
                   {(draft, changeDraft) => (
                     <>
@@ -543,14 +587,20 @@ export default function SettingsModal({
             <strong>Cut paper</strong>
             <p>The same printed deck appears throughout the game.</p>
             <div className="card-design-preview-row">
-              {([
-                { id: "preview-red", color: "red", value: "7" },
-                { id: "preview-blue", color: "blue", value: "reverse" },
-                { id: "preview-wild", color: "wild", value: "wild4" },
-              ] satisfies Card[]).map((card) => (
+              {(
+                [
+                  { id: "preview-red", color: "red", value: "7" },
+                  { id: "preview-blue", color: "blue", value: "reverse" },
+                  { id: "preview-wild", color: "wild", value: "wild4" },
+                ] satisfies Card[]
+              ).map((card) => (
                 <UnoCard key={card.id} card={card} sizeMultiplier={0.85} />
               ))}
-              <UnoCard card={{ id: "preview-back", color: "wild", value: "wild" }} faceDown sizeMultiplier={0.85} />
+              <UnoCard
+                card={{ id: "preview-back", color: "wild", value: "wild" }}
+                faceDown
+                sizeMultiplier={0.85}
+              />
             </div>
           </section>
         )}
