@@ -8,7 +8,7 @@
 
 import type { Card, CardColor } from '../types/card';
 import type { GameState } from '../types/game';
-import { STANDARD_COLORS } from '../types/card';
+import { getSideColors } from '../types/card';
 import { getCardPlayChoices, getPlayableCards } from './gameRules';
 import { getNextPlayerIndex } from './turns';
 import {
@@ -79,24 +79,24 @@ export type BotAction =
  * Ties are broken in color-array order (red > yellow > green > blue).
  * Falls back to 'red' when the hand contains only wild cards.
  */
-export function getBotPreferredColor(hand: Card[]): CardColor {
-  const counts: Record<string, number> = {
-    red: 0,
-    yellow: 0,
-    green: 0,
-    blue: 0,
-  };
+export function getBotPreferredColor(
+  hand: Card[],
+  side: 'light' | 'dark' = 'light',
+): CardColor {
+  const palette = getSideColors(side);
+  const counts: Record<string, number> = {};
+  for (const color of palette) counts[color] = 0;
 
   for (const card of hand) {
-    if (card.color !== 'wild') {
-      counts[card.color] = (counts[card.color] ?? 0) + 1;
+    if (card.color !== 'wild' && counts[card.color] !== undefined) {
+      counts[card.color] += 1;
     }
   }
 
-  let best: CardColor = 'red';
+  let best: CardColor = palette[0];
   let bestCount = -1;
 
-  for (const color of STANDARD_COLORS) {
+  for (const color of palette) {
     if (counts[color] > bestCount) {
       bestCount = counts[color];
       best = color;
@@ -119,14 +119,22 @@ export function getBotPreferredColor(hand: Card[]): CardColor {
  */
 function scoreCard(card: Card): number {
   switch (card.value) {
+    case 'wildDrawColor':
+      return 115;
     case 'wildDraw10':
       return 120;
     case 'wildDraw6':
       return 110;
     case 'wildReverseDraw4':
       return 105;
+    case 'draw5':
+      return 102;
     case 'wild4':
       return 100;
+    case 'draw1':
+      return 70;
+    case 'flip':
+      return 62;
     case 'draw4':
       return 95;
     case 'shuffle':
@@ -313,7 +321,7 @@ export function getBotMove(state: GameState, playerIndex: number): BotAction {
 
   const chosenColor =
     best.color === 'wild' && state.rules.gameMode !== 'all_wild'
-      ? getBotPreferredColor(player.hand)
+      ? getBotPreferredColor(player.hand, state.flipSide)
       : undefined;
 
   let targetPlayerId: string | undefined;
@@ -436,7 +444,7 @@ export function playBotStep(game: GameState): GameState {
     return chooseRouletteColor(
       game,
       index,
-      getBotPreferredColor(game.players[index].hand),
+      getBotPreferredColor(game.players[index].hand, game.flipSide),
     );
   if (canChallengeWild4(game, index) && botChallenges(game, index))
     return challengeWild4(game, index);

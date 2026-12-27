@@ -5,8 +5,10 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 import type { CardColor, CardValue } from "../../types/card";
 
 export const DRAW_AMOUNTS: Partial<Record<CardValue, string>> = {
+  draw1: "1",
   draw2: "2",
   draw4: "4",
+  draw5: "5",
   wild4: "4",
   wildDraw6: "6",
   wildDraw10: "10",
@@ -174,8 +176,10 @@ export function UnoActionSymbol({
         </>
       );
       break;
+    case "draw1":
     case "draw2":
     case "draw4":
+    case "draw5":
     case "wild4":
     case "wildDraw6":
     case "wildDraw10":
@@ -184,7 +188,55 @@ export function UnoActionSymbol({
           <text x="32" y="29" fontSize="30" fill="currentColor">
             +{DRAW_AMOUNTS[value]}
           </text>
-          <DrawFan two={value === "draw2"} color={color} />
+          <DrawFan two={value === "draw2" || value === "draw1"} color={color} />
+        </>
+      );
+      break;
+    case "flip":
+      content = (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect
+            x="14"
+            y="12"
+            width="22"
+            height="32"
+            rx="4"
+            fill="currentColor"
+            fillOpacity="0.22"
+          />
+          <rect
+            x="28"
+            y="20"
+            width="22"
+            height="32"
+            rx="4"
+            fill="var(--card-ground, #0d0f17)"
+          />
+          <path d="M40 12h10v10M50 12 39 23" />
+          <path d="M24 52H14V42M14 52l11-11" />
+        </g>
+      );
+      break;
+    case "wildDrawColor":
+      content = (
+        <>
+          <g transform="rotate(20 32 32)">
+            <path d="M32 6A26 26 0 0 0 6 32h26Z" fill="#EC407A" />
+            <path d="M32 6a26 26 0 0 1 26 26H32Z" fill="#26A69A" />
+            <path d="M58 32a26 26 0 0 1-26 26V32Z" fill="#FFA726" />
+            <path d="M6 32a26 26 0 0 0 26 26V32Z" fill="#AB47BC" />
+          </g>
+          <circle cx="32" cy="32" r="11" fill="var(--card-ground, #0d0f17)" />
+          <path
+            d="M32 25c2.2 3.2 5 6.4 5 9.2a5 5 0 0 1-10 0c0-2.8 2.8-6 5-9.2Z"
+            fill="#fff"
+          />
         </>
       );
       break;

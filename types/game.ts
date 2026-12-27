@@ -43,6 +43,8 @@ export type LastAction =
       playedCards?: Card[];
       declaredUno?: boolean;
       targetId?: string;
+      /** True when playing a Flip card turned the table Light ↔ Dark. */
+      flipped?: boolean;
     }
   | { type: "draw"; playerId: string; count: number }
   | { type: "pass"; playerId: string }
@@ -115,6 +117,9 @@ export interface GameState {
    */
   direction: 1 | -1;
 
+  /** Active face in UNO Flip: 'light' (standard colors) or 'dark' (pink/teal/orange/purple). */
+  flipSide?: "light" | "dark";
+
   /** Remaining cards available to draw. Top of pile is the last element. */
   drawPile: Card[];
 
@@ -157,7 +162,7 @@ export interface GameState {
    * Which draw card type created the current pendingDraw, so stacking rules
    * can be checked correctly. Null when pendingDraw === 0.
    */
-  pendingDrawType: "draw2" | "wild4" | null;
+  pendingDrawType: "draw1" | "draw2" | "wild4" | "draw5" | null;
 
   /** Whether the current player has already taken their voluntary draw. */
   drawnThisTurn: boolean;

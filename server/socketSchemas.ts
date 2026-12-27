@@ -29,7 +29,17 @@ const friendCodeSchema = z
 
 const optionalRulesSchema = z.record(z.string(), z.unknown()).optional();
 const optionalProfileIdSchema = z.string().trim().min(1).max(40).optional();
-const cardColorSchema = z.enum(['red', 'yellow', 'green', 'blue', 'wild']);
+const cardColorSchema = z.enum([
+  'red',
+  'yellow',
+  'green',
+  'blue',
+  'pink',
+  'teal',
+  'orange',
+  'purple',
+  'wild',
+]);
 
 export const socialSyncSchema = z.unknown().optional();
 

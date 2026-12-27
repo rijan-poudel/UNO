@@ -12,6 +12,7 @@ import {
   createStandardUnoDeck,
   createNoMercyDeck,
   createAllWildDeck,
+  createFlipDeck,
   shuffleDeck,
   dealCards,
   resetCardIdCounter,
@@ -173,6 +174,7 @@ export function initializeGame(
     mergedRules.gameMode !== 'all_wild' && startCard.value !== '0';
   const state: GameState = {
     players,
+    ...(mergedRules.gameMode === 'flip' ? { flipSide: 'light' as const } : {}),
     currentPlayerIndex:
       isActionStart && startCard.value === 'skip'
         ? 1
@@ -203,7 +205,9 @@ export function createGameDeck(rules: GameRules): Card[] {
       ? createNoMercyDeck()
       : rules.gameMode === 'all_wild'
         ? createAllWildDeck()
-        : createStandardUnoDeck();
+        : rules.gameMode === 'flip'
+          ? createFlipDeck()
+          : createStandardUnoDeck();
   if (rules.gameMode === 'no_mercy' && rules.allowShuffleCard) {
     deck = [
       ...deck,

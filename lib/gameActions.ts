@@ -11,7 +11,12 @@
 
 import type { GameState, Player, LastAction } from '../types/game';
 import type { Card, CardColor } from '../types/card';
-import { isWildCard, isDrawCard, STANDARD_COLORS } from '../types/card';
+import {
+  isWildCard,
+  isDrawCard,
+  getSideColors,
+  swapCardFace,
+} from '../types/card';
 import {
   canDeclareUno,
   canChallengeWild4,
@@ -361,6 +366,15 @@ function resolveCardEffect(
     }
 
     // ── Draw Cards ──────────────────────────────────────────────────────────
+    case 'draw1': {
+      const newPending = state.pendingDraw + 1;
+      return advanceTurn({
+        ...state,
+        pendingDraw: newPending,
+        pendingDrawType: 'draw1',
+      });
+    }
+
     case 'draw2': {
       const newPending = state.pendingDraw + 2;
       return advanceTurn({
@@ -368,6 +382,70 @@ function resolveCardEffect(
         pendingDraw: newPending,
         pendingDrawType: 'draw2',
       });
+    }
+
+    case 'draw5': {
+      const newPending = state.pendingDraw + 5;
+      return advanceTurn({
+        ...state,
+        pendingDraw: newPending,
+        pendingDrawType: 'draw5',
+      });
+    }
+
+    case 'flip': {
+      const nextSide: 'light' | 'dark' =
+        state.flipSide === 'dark' ? 'light' : 'dark';
+      const flippedDiscard = state.discardPile.map(swapCardFace);
+      const nextTop = flippedDiscard[flippedDiscard.length - 1];
+      const nextColors = getSideColors(nextSide);
+      const flippedState: GameState = {
+        ...state,
+        flipSide: nextSide,
+        players: state.players.map((entry) => ({
+          ...entry,
+          hand: entry.hand.map(swapCardFace),
+        })),
+        drawPile: [...state.drawPile].reverse().map(swapCardFace),
+        discardPile: flippedDiscard,
+        ...(state.outOfPlayPile
+          ? { outOfPlayPile: state.outOfPlayPile.map(swapCardFace) }
+          : {}),
+        activeColor: nextColors.includes(nextTop.color)
+          ? nextTop.color
+          : nextColors[0],
+        lastAction:
+          state.lastAction.type === 'play'
+            ? { ...state.lastAction, flipped: true }
+            : state.lastAction,
+      };
+      return advanceTurn(flippedState);
+    }
+
+    case 'wildDrawColor': {
+      const targetColor = requireChosenColor();
+      const targetIdx = getNextPlayerIndex(state, 1);
+      let current: GameState = {
+        ...state,
+        activeColor: targetColor,
+      };
+      const drawn: Card[] = [];
+      for (let i = 0; i < MAX_DRAW_UNTIL_PLAYABLE; i++) {
+        const result = drawCardsFromPile(current, 1);
+        if (result.drawn.length === 0) break;
+        current = result.state;
+        const picked = result.drawn[0];
+        drawn.push(picked);
+        if (picked.color === targetColor) break;
+      }
+      const victim = current.players[targetIdx];
+      let updated = updatePlayer(current, targetIdx, {
+        hand: [...victim.hand, ...drawn],
+        saidUno: false,
+      });
+      updated = applyMercyRule(updated);
+      if (updated.winnerId) return updated;
+      return advanceTurn(updated, 2);
     }
 
     case 'draw4': {
@@ -532,7 +610,8 @@ export function playCard(
 
   const player = state.players[playerIndex];
   if (!player || player.eliminated) throw new Error('Player is not active.');
-  if (chosenColor !== undefined && !STANDARD_COLORS.includes(chosenColor))
+  const sideColors = getSideColors(state.flipSide);
+  if (chosenColor !== undefined && !sideColors.includes(chosenColor))
     throw new Error('Choose a valid card color.');
 
   // Remove the card from hand — throws if not found.
@@ -580,7 +659,7 @@ export function playCard(
     card.value !== 'wildSkip2' &&
     card.value !== 'wildTargetDraw2' &&
     card.value !== 'wildForcedSwap' &&
-    !STANDARD_COLORS.includes(chosenColor as CardColor)
+    !sideColors.includes(chosenColor as CardColor)
   ) {
     throw new Error(
       'You must choose a non-wild color when playing a wild or wild4 card.',
@@ -1069,8 +1148,8 @@ export function chooseRouletteColor(
   ) {
     throw new Error('It is not your Color Roulette choice.');
   }
-  if (!STANDARD_COLORS.includes(color))
-    throw new Error('Choose red, yellow, green, or blue.');
+  if (!getSideColors(state.flipSide).includes(color))
+    throw new Error('Choose a valid color for this side of the deck.');
   let next: GameState = {
     ...state,
     pendingRoulette: undefined,

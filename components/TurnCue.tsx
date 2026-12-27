@@ -7,12 +7,16 @@ import { canChallengeWild4, getStackResponseLabel } from "../lib/gameRules";
 import { getPlayerColor } from "../lib/playerColors";
 
 const VALUE_LABELS: Record<string, string> = {
+  draw1: "+1",
   draw2: "+2",
   draw4: "+4",
+  draw5: "+5",
+  flip: "Flip",
   wild4: "+4",
   wildReverseDraw4: "Reverse +4",
   wildDraw6: "+6",
   wildDraw10: "+10",
+  wildDrawColor: "Draw color",
   wildColorRoulette: "Roulette",
   skip: "Skip",
   skipEveryone: "Skip everyone",
@@ -94,7 +98,9 @@ export default function TurnCue({
                 ? "No match · Tap the deck to draw"
                 : game.rules.gameMode === "all_wild"
                   ? "Play any one card"
-                  : `Match ${game.activeColor}${top?.color !== "wild" && value ? ` or ${value}` : ""}`;
+                  : game.rules.gameMode === "flip"
+                    ? `${game.flipSide === "dark" ? "Dark side · " : ""}Match ${game.activeColor}${top?.color !== "wild" && value ? ` or ${value}` : ""}`
+                    : `Match ${game.activeColor}${top?.color !== "wild" && value ? ` or ${value}` : ""}`;
   const shortHint = !connected
     ? "Reconnecting…"
     : choosing

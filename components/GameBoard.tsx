@@ -31,7 +31,7 @@ import { getQuickEmoteMeta, QUICK_EMOTES } from "../lib/emotes";
 import ReactionEmblem from "./ReactionEmblem";
 import type { useUnoGame } from "../hooks/useUnoGame";
 import type { useUnoOnlineGame } from "../hooks/useUnoOnlineGame";
-import type { Card } from "../types/card";
+import { getSideColors, type Card } from "../types/card";
 import {
   canDeclareUno,
   getCardPlayChoices,
@@ -99,12 +99,16 @@ function revealHandCard(scroller: HTMLElement, card: HTMLElement) {
 const VALUES: Record<string, string> = {
   skip: "Skip",
   reverse: "Reverse",
+  draw1: "+1",
   draw2: "+2",
   draw4: "+4",
+  draw5: "+5",
+  flip: "Flip",
   skipEveryone: "Skip everyone",
   wildReverseDraw4: "Wild reverse +4",
   wildDraw6: "Wild +6",
   wildDraw10: "Wild +10",
+  wildDrawColor: "Wild draw color",
   wildColorRoulette: "Color roulette",
   wildSkip2: "Skip two",
   wildTargetDraw2: "Targeted +2",
@@ -149,6 +153,21 @@ export default function GameBoard({
   const [help, setHelp] = useState(false);
   const [history, setHistory] = useState(false);
   const [seenLogHead, setSeenLogHead] = useState<string | null>(null);
+  const [tableFlipping, setTableFlipping] = useState(false);
+  const lastFlipSide = useRef(game?.flipSide);
+  useEffect(() => {
+    const side = game?.flipSide;
+    if (side && lastFlipSide.current && side !== lastFlipSide.current) {
+      const start = setTimeout(() => setTableFlipping(true), 0);
+      const stop = setTimeout(() => setTableFlipping(false), 680);
+      lastFlipSide.current = side;
+      return () => {
+        clearTimeout(start);
+        clearTimeout(stop);
+      };
+    }
+    lastFlipSide.current = side;
+  }, [game?.flipSide]);
   const tableDialogOpen = help || exit;
   useEffect(() => {
     if (!tableDialogOpen) return;
@@ -633,7 +652,10 @@ export default function GameBoard({
       : (blockedReason ?? "");
   return (
     <div
-      className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""}`}
+      className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""} ${tableFlipping ? "table-flipping" : ""}`}
+      data-flip-side={
+        game.rules.gameMode === "flip" ? (game.flipSide ?? "light") : undefined
+      }
       ref={root}
       onPointerDownCapture={(event) => {
         if (
@@ -1332,6 +1354,7 @@ export default function GameBoard({
         <ColorPicker
           playerName={localPlayer.name}
           hand={cards.filter((card) => card.id !== pendingWild.id)}
+          colors={getSideColors(game.flipSide)}
           onSelect={(color) => act(() => api.confirmWildColor(color))}
           roulette={!!game.pendingRoulette}
           onCancel={

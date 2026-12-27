@@ -205,6 +205,16 @@ function isValidStackCard(card: Card, state: GameState): boolean {
     return enabled && cardPenalty >= incoming;
   }
 
+  if (pendingDrawType === 'draw1') {
+    if (rules.stackDraw2 && cardPenalty === 1) return true;
+    return false;
+  }
+
+  if (pendingDrawType === 'draw5') {
+    if (rules.stackDraw2 && cardPenalty === 5) return true;
+    return false;
+  }
+
   if (pendingDrawType === 'draw2') {
     // Player may play their own draw2 if stackDraw2 is enabled.
     if (rules.stackDraw2 && cardPenalty === 2) return true;
@@ -421,9 +431,11 @@ export function getCardPlayBlockReason(
   }
   if (state.pendingDraw > 0) {
     const stackingAllowed =
-      state.pendingDrawType === 'draw2'
-        ? state.rules.stackDraw2 || state.rules.allowWild4OnDraw2
-        : state.rules.stackWild4;
+      state.pendingDrawType === 'draw1' || state.pendingDrawType === 'draw5'
+        ? state.rules.stackDraw2
+        : state.pendingDrawType === 'draw2'
+          ? state.rules.stackDraw2 || state.rules.allowWild4OnDraw2
+          : state.rules.stackWild4;
     if (!stackingAllowed) return `Stacking is off. Draw ${state.pendingDraw}.`;
     if (state.rules.gameMode === 'no_mercy') {
       const incoming = incomingDrawPenalty(state);

@@ -9,10 +9,10 @@
  * Pass a Partial<GameRules> to initializeGame() to override only what you need.
  */
 export type BotDifficulty = "casual" | "standard" | "tactical";
-export type GameMode = "classic" | "no_mercy" | "all_wild";
+export type GameMode = "classic" | "no_mercy" | "all_wild" | "flip";
 
 export interface GameRules {
-  /** The core game edition: Classic, Show 'Em No Mercy, or All Wild. */
+  /** The core game edition: Classic, Show 'Em No Mercy, All Wild, or Flip. */
   gameMode: GameMode;
   /** Card-selection strategy for bot seats; does not change turn timing. */
   botDifficulty: BotDifficulty;
@@ -199,5 +199,12 @@ export const NO_MERCY_RULES: Readonly<GameRules> = Object.freeze({
 export const ALL_WILD_RULES: Readonly<GameRules> = Object.freeze({
   ...defaultRules,
   gameMode: "all_wild",
+  allowStartingActionCard: false,
+});
+
+/** Immutable official UNO Flip rules (112 double-sided Light / Dark cards). */
+export const FLIP_RULES: Readonly<GameRules> = Object.freeze({
+  ...defaultRules,
+  gameMode: "flip",
   allowStartingActionCard: false,
 });

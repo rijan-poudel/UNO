@@ -3,6 +3,7 @@ import {
   defaultRules,
   NO_MERCY_RULES,
   ALL_WILD_RULES,
+  FLIP_RULES,
   type GameRules,
 } from '../types/rules';
 import { MIN_SUPPORTED_MAX_PLAYERS } from './gameLimits';
@@ -18,14 +19,23 @@ export function validateGameRules(input: unknown = {}): GameRules {
       ? NO_MERCY_RULES
       : values.gameMode === 'all_wild'
         ? ALL_WILD_RULES
-        : defaultRules),
+        : values.gameMode === 'flip'
+          ? FLIP_RULES
+          : defaultRules),
   };
   for (const key of Object.keys(defaultRules) as Array<keyof GameRules>) {
     const value = values[key];
     if (value === undefined) continue;
     if (key === 'gameMode') {
-      if (value !== 'classic' && value !== 'no_mercy' && value !== 'all_wild') {
-        throw new Error('Game mode must be Classic, No Mercy, or All Wild.');
+      if (
+        value !== 'classic' &&
+        value !== 'no_mercy' &&
+        value !== 'all_wild' &&
+        value !== 'flip'
+      ) {
+        throw new Error(
+          'Game mode must be Classic, No Mercy, All Wild, or Flip.',
+        );
       }
       result.gameMode = value;
     } else if (key === 'botDifficulty') {

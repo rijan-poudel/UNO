@@ -132,9 +132,11 @@ export default function RulesSummary({
         <p className="rules-combined-uno">
           {active.gameMode === "all_wild"
             ? "Each Wild left in a hand is worth 20 and every action Wild 50."
-            : active.gameMode === "no_mercy"
-              ? "Numbers score their face value, coloured actions 20, Wilds 50, and each knocked-out player adds 250."
-              : "Numbers score their face value, Skip, Reverse and Draw Two are 20, and Wilds are 50."}{" "}
+            : active.gameMode === "flip"
+              ? "Numbers score face value, Draw One is 10, Reverse/Skip/Flip/Draw Five are 20, Skip Everyone is 30, Wild is 40, Wild Draw Two is 50, and Wild Draw Color is 60."
+              : active.gameMode === "no_mercy"
+                ? "Numbers score their face value, coloured actions 20, Wilds 50, and each knocked-out player adds 250."
+                : "Numbers score their face value, Skip, Reverse and Draw Two are 20, and Wilds are 50."}{" "}
           The winner of a round adds up every other hand.
         </p>
       )}

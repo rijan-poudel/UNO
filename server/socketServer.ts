@@ -41,6 +41,7 @@ import {
   CLASSIC_RULES,
   NO_MERCY_RULES,
   ALL_WILD_RULES,
+  FLIP_RULES,
   type GameRules,
 } from '../types/rules';
 import {
@@ -139,12 +140,22 @@ function resolveImmutableRules(
       maxPlayers: validated.maxPlayers,
     };
   }
+  if (profileId === 'flip') {
+    return {
+      ...FLIP_RULES,
+      ...matchFormat,
+      botDifficulty: validated.botDifficulty,
+      maxPlayers: validated.maxPlayers,
+    };
+  }
   return validateGameRules({
     ...(validated.gameMode === 'no_mercy'
       ? NO_MERCY_RULES
       : validated.gameMode === 'all_wild'
         ? ALL_WILD_RULES
-        : defaultRules),
+        : validated.gameMode === 'flip'
+          ? FLIP_RULES
+          : defaultRules),
     ...validated,
   });
 }

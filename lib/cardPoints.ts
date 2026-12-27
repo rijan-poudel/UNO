@@ -27,6 +27,7 @@ export const POINTS_TARGETS: Record<GameMode, readonly number[]> = {
   classic: [100, 200, 300, 500],
   no_mercy: [500, 1000, 1500, 2000],
   all_wild: [200, 500, 1000, 1500],
+  flip: [100, 200, 300, 500],
 };
 
 /** What one card is worth in the hand of a player who lost the round. */
@@ -34,6 +35,14 @@ export function getCardPoints(card: Card, gameMode: GameMode): number {
   if (NUMBER_VALUES.includes(card.value)) return Number(card.value);
   if (gameMode === 'all_wild') {
     return card.value === 'wild' ? ALL_WILD_POINTS : ALL_WILD_ACTION_POINTS;
+  }
+  if (gameMode === 'flip') {
+    if (card.value === 'draw1') return 10;
+    if (card.value === 'skipEveryone') return 30;
+    if (card.value === 'wild') return 40;
+    if (card.value === 'draw2' && card.color === 'wild') return 50;
+    if (card.value === 'wildDrawColor') return 60;
+    return COLOUR_ACTION_POINTS;
   }
   // Wild Shuffle Hands (Classic deck extra) is worth 40.
   if (card.value === 'shuffle') return SHUFFLE_POINTS;

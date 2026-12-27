@@ -22,7 +22,7 @@ export const DEFAULT_FAVORITES: readonly string[] = [
   'all_wild',
 ];
 
-const ORIGINAL_IDS = new Set(['classic', 'no_mercy', 'all_wild']);
+const ORIGINAL_IDS = new Set(['classic', 'no_mercy', 'all_wild', 'flip']);
 
 let fallback: RuleProfile[] | null = null;
 let fallbackFavorites: string[] | null = null;

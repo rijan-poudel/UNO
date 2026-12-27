@@ -56,6 +56,12 @@ const ALL_WILD_TITLE_CARDS: Card[] = [
   { id: "wild-swap", color: "wild", value: "wildForcedSwap" },
   { id: "wild-target", color: "wild", value: "wildTargetDraw2" },
 ];
+const FLIP_TITLE_CARDS: Card[] = [
+  { id: "flip-light", color: "green", value: "flip" },
+  { id: "flip-d1", color: "blue", value: "draw1" },
+  { id: "flip-dark", color: "pink", value: "draw5" },
+  { id: "flip-wdc", color: "wild", value: "wildDrawColor" },
+];
 
 export default function HomeScreen(props: Props) {
   useSyncExternalStore(
@@ -76,7 +82,9 @@ export default function HomeScreen(props: Props) {
       ? NO_MERCY_TITLE_CARDS
       : currentMode === "all_wild"
         ? ALL_WILD_TITLE_CARDS
-        : CLASSIC_TITLE_CARDS;
+        : currentMode === "flip"
+          ? FLIP_TITLE_CARDS
+          : CLASSIC_TITLE_CARDS;
 
   return (
     <div
@@ -174,7 +182,9 @@ export default function HomeScreen(props: Props) {
                       ? "Classic UNO"
                       : item.id === "no_mercy"
                         ? "No Mercy"
-                        : "All Wild"
+                        : item.id === "flip"
+                          ? "UNO Flip"
+                          : "All Wild"
                     : item.name}
                 </button>
               );

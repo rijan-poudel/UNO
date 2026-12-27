@@ -307,6 +307,18 @@ body {
 .color-yellow {
   --active-card-color: #f7d86a;
 }
+.color-pink {
+  --active-card-color: #ff6ba2;
+}
+.color-teal {
+  --active-card-color: #4dd0c4;
+}
+.color-orange {
+  --active-card-color: #ffad5c;
+}
+.color-purple {
+  --active-card-color: #cf87e8;
+}
 .table-activity {
   position: absolute;
   bottom: 67px;
