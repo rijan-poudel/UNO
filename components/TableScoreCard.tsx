@@ -2,6 +2,7 @@
 import { Trophy } from "lucide-react";
 import type { TableScore } from "../types/game";
 import { getPlayerColor } from "../lib/playerColors";
+import { getTeamTotal } from "../lib/teams";
 import PlayerAvatar from "./PlayerAvatar";
 
 export default function TableScoreCard({
@@ -9,6 +10,7 @@ export default function TableScoreCard({
   players,
   localPlayerId,
   pointsTarget = 500,
+  teamMode = false,
 }: {
   score?: TableScore;
   players: ReadonlyArray<{
@@ -20,8 +22,27 @@ export default function TableScoreCard({
   localPlayerId?: string | null;
   /** Points needed to win the match; only read while a points match is scored. */
   pointsTarget?: number;
+  teamMode?: boolean;
 }) {
   if (!score?.completedRounds) return null;
+  const teamSummary = teamMode ? (
+    <div className="team-score-strip" aria-label="Team totals">
+      {(["A", "B"] as const).map((team) => {
+        const value = score.points
+          ? getTeamTotal(score.points, players, team)
+          : getTeamTotal(score.wins, players, team);
+        return (
+          <div key={team} className={`team-score-pill team-${team}`}>
+            <span>Team {team}</span>
+            <strong>
+              {value}
+              {score.points ? ` pts` : value === 1 ? " win" : " wins"}
+            </strong>
+          </div>
+        );
+      })}
+    </div>
+  ) : null;
   if (score.points) {
     const target = Math.max(1, pointsTarget);
     const standings = players
@@ -44,6 +65,7 @@ export default function TableScoreCard({
           <h3>Points match</h3>
           <span>First to {target}</span>
         </div>
+        {teamSummary}
         <p className="muted table-score-caption">
           {score.matchWinnerId
             ? "Match won. The next deal starts a new one."
@@ -115,6 +137,7 @@ export default function TableScoreCard({
         <h3>At this table</h3>
         <span>Wins</span>
       </div>
+      {teamSummary}
       <p className="muted table-score-caption">
         {score.completedRounds} completed{" "}
         {score.completedRounds === 1 ? "round" : "rounds"} · Resets with a new

@@ -60,6 +60,7 @@ export function matchesPreset(
       // The match format sits above the edition: Classic to 500 is still Classic.
       key === 'scoring' ||
       key === 'pointsTarget' ||
+      key === 'teamMode' ||
       (rules[key as keyof GameRules] ??
         defaultRules[key as keyof GameRules]) === value,
   );

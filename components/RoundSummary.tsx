@@ -6,6 +6,12 @@ import { getHandPoints } from "../lib/cardPoints";
 import PlayerAvatar from "./PlayerAvatar";
 import UnoCard from "./UnoCard";
 import TableScoreCard from "./TableScoreCard";
+import {
+  areTeammates,
+  getPlayerTeam,
+  getTeamLabel,
+  isTeamGame,
+} from "../lib/teams";
 
 export default function RoundSummary({
   game,
@@ -16,6 +22,11 @@ export default function RoundSummary({
 }) {
   const winner = game.players.find((player) => player.id === game.winnerId);
   if (!winner) return null;
+  const teamed = isTeamGame(game);
+  const winningTeam = teamed ? getPlayerTeam(game.players, winner.id) : null;
+  const localWon =
+    winner.id === localPlayerId ||
+    (teamed && areTeammates(game.players, winner.id, localPlayerId));
   const players = [
     winner,
     ...game.players.filter((player) => player.id !== winner.id),
@@ -115,13 +126,25 @@ export default function RoundSummary({
         />
         <Trophy className="winner-crown" size={27} />
       </div>
+      {winningTeam && (
+        <p className="round-finish-reason team-winner-banner">
+          <strong>{getTeamLabel(winningTeam)}</strong> wins the round
+          {localWon ? " — nice teamwork!" : "."}
+        </p>
+      )}
       {pointsMatch && game.tableScore?.points && (
         <p className="round-finish-reason round-points-taken">
-          {winner.id === localPlayerId ? "You take" : `${winner.name} takes`}{" "}
+          {winningTeam
+            ? `${getTeamLabel(winningTeam)} takes`
+            : winner.id === localPlayerId
+              ? "You take"
+              : `${winner.name} takes`}{" "}
           <strong>{gained}</strong> {gained === 1 ? "point" : "points"}
           {game.tableScore.matchWinnerId
             ? " and the match."
-            : " from the table."}
+            : winningTeam
+              ? " from the other team."
+              : " from the table."}
         </p>
       )}
       {winner.hand.length > 0 &&
@@ -135,6 +158,7 @@ export default function RoundSummary({
             players={game.players}
             localPlayerId={localPlayerId}
             pointsTarget={game.rules.pointsTarget}
+            teamMode={teamed}
           />
           <details className="setup-disclosure">
             <summary>

@@ -1764,6 +1764,36 @@
 .game-main .move-buttons .challenge-button:active:not(:disabled) {
   transform: scale(0.96);
 }
+.teammate-seat .opponent-label {
+  box-shadow:
+    0 0 0 2px #18c97e,
+    0 6px 14px rgba(0, 0, 0, 0.34);
+}
+.team-score-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.team-score-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+.team-score-pill.team-A {
+  border-left: 3px solid #18c97e;
+}
+.team-score-pill.team-B {
+  border-left: 3px solid #ff5c8a;
+}
+.team-winner-banner {
+  font-weight: 600;
+  color: #18c97e;
+}
 .game-main .move-buttons .play-selected {
   border-radius: 999px;
 }

@@ -9,6 +9,7 @@
 import type { Card, CardColor } from '../types/card';
 import type { GameState } from '../types/game';
 import { getSideColors } from '../types/card';
+import { areTeammates, isTeamGame } from './teams';
 import { getCardPlayChoices, getPlayableCards } from './gameRules';
 import { getNextPlayerIndex } from './turns';
 import {
@@ -333,6 +334,12 @@ export function getBotMove(state: GameState, playerIndex: number): BotAction {
     let minCards = Infinity;
     for (let i = 0; i < state.players.length; i++) {
       if (i === playerIndex || state.players[i].eliminated) continue;
+      // Never target a teammate with a forced draw or hand swap.
+      if (
+        isTeamGame(state) &&
+        areTeammates(state.players, player.id, state.players[i].id)
+      )
+        continue;
       if (state.players[i].hand.length < minCards) {
         minCards = state.players[i].hand.length;
         targetPlayerId = state.players[i].id;
@@ -400,6 +407,8 @@ function botChallenges(game: GameState, index: number): boolean {
     (entry) => entry.id === game.pendingChallenge?.offenderId,
   );
   if (!player.isBot || !offender) return false;
+  if (isTeamGame(game) && areTeammates(game.players, player.id, offender.id))
+    return false;
   const base = { casual: 25, standard: 40, tactical: 55 }[
     game.rules.botDifficulty ?? 'standard'
   ];
@@ -453,6 +462,10 @@ export function playBotStep(game: GameState): GameState {
     (player, seat) =>
       seat !== index &&
       !player.eliminated &&
+      !(
+        isTeamGame(game) &&
+        areTeammates(game.players, game.players[index].id, player.id)
+      ) &&
       player.hand.length === 1 &&
       !player.saidUno,
   );

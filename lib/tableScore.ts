@@ -2,6 +2,7 @@
 // Controllers publish results; the engine owns the winner.
 import type { GameState, TableScore } from '../types/game';
 import { getHandPoints, KNOCKOUT_BONUS_POINTS } from './cardPoints';
+import { areTeammates, getPlayerTeam, getTeamTotal, isTeamGame } from './teams';
 
 type Identified = ReadonlyArray<{ id: string }>;
 
@@ -146,15 +147,19 @@ export function hasCompletedRound(game: GameState): boolean {
  */
 export function getRoundPoints(game: GameState): number {
   if (!game.winnerId || game.rules.scoring !== 'points') return 0;
+  const teamed = isTeamGame(game);
+  const winnerId = game.winnerId;
+  const isAllied = (id: string) =>
+    id === winnerId || (teamed && areTeammates(game.players, winnerId, id));
   const inHands = game.players.reduce(
     (sum, player) =>
-      player.id === game.winnerId || player.eliminated
+      isAllied(player.id) || player.eliminated
         ? sum
         : sum + getHandPoints(player.hand, game.rules.gameMode),
     0,
   );
   const knockedOut = game.players.filter(
-    (player) => player.eliminated && player.id !== game.winnerId,
+    (player) => player.eliminated && !isAllied(player.id),
   ).length;
   const bonus =
     game.rules.gameMode === 'no_mercy' ? knockedOut * KNOCKOUT_BONUS_POINTS : 0;
@@ -185,6 +190,12 @@ export function recordTableWin(game: GameState): GameState {
     ...score.points,
     [game.winnerId]: (score.points?.[game.winnerId] ?? 0) + gained,
   };
+  const team = isTeamGame(game)
+    ? getPlayerTeam(game.players, game.winnerId)
+    : null;
+  const totalForCheck = team
+    ? getTeamTotal(points, game.players, team)
+    : points[game.winnerId];
   return {
     ...game,
     tableScore: {
@@ -192,7 +203,7 @@ export function recordTableWin(game: GameState): GameState {
       points,
       lastRoundPoints: { [game.winnerId]: gained },
       // Present only once the match is decided; the next deal starts a new one.
-      ...(points[game.winnerId] >= game.rules.pointsTarget
+      ...(totalForCheck >= game.rules.pointsTarget
         ? { matchWinnerId: game.winnerId }
         : {}),
     },

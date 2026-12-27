@@ -45,6 +45,12 @@ import { getHandSort, saveHandSort, sortHand } from "../lib/handSorting";
 import { getHandOverlap, getHandCropMargin } from "../lib/handLayout";
 import CardPlayDialog from "./CardPlayDialog";
 import { getTableMood } from "../lib/rulePresets";
+import {
+  areTeammates,
+  getPlayerTeam,
+  getTeamLabel,
+  isTeamGame,
+} from "../lib/teams";
 import TurnCue from "./TurnCue";
 import ActivityFeed from "./ActivityFeed";
 import { getPlayerExpression } from "../lib/playerExpression";
@@ -558,6 +564,30 @@ export default function GameBoard({
         (entry) => entry.id === game.pendingChallenge?.offenderId,
       )
     : undefined;
+  const teamed = isTeamGame(game);
+  const winningTeam =
+    winner && teamed ? getPlayerTeam(game.players, winner.id) : null;
+  const localWon =
+    !!winner &&
+    (winner.id === localPlayer.id ||
+      (teamed && areTeammates(game.players, winner.id, localPlayer.id)));
+  const winnerModalTitle = winner
+    ? game.tableScore?.matchWinnerId
+      ? localWon
+        ? teamed
+          ? "Your team wins the match."
+          : "You win the match."
+        : winningTeam
+          ? `${getTeamLabel(winningTeam)} wins the match.`
+          : `${winner.name} wins the match.`
+      : localWon
+        ? teamed
+          ? "Your team wins."
+          : "You win."
+        : winningTeam
+          ? `${getTeamLabel(winningTeam)} wins.`
+          : `${winner.name} wins.`
+    : "";
   const activeColor =
     game.activeColor && game.activeColor !== "wild" ? game.activeColor : "red";
   const turnTitle = winner
@@ -894,6 +924,10 @@ export default function GameBoard({
               active={game.currentPlayerIndex === index}
               expression={getPlayerExpression(game, player.id)}
               position={positions[i]}
+              isTeammate={
+                isTeamGame(game) &&
+                areTeammates(game.players, localPlayer.id, player.id)
+              }
               offline={
                 !player.isBot &&
                 online?.room?.players.find((p) => p.playerId === player.id)
@@ -1406,22 +1440,14 @@ export default function GameBoard({
       )}
       {winner && !exit && (
         <Modal
-          title={
-            game.tableScore?.matchWinnerId
-              ? winner.id === localPlayer.id
-                ? "You win the match."
-                : `${winner.name} wins the match.`
-              : winner.id === localPlayer.id
-                ? "You win."
-                : `${winner.name} wins.`
-          }
+          title={winnerModalTitle}
           className={
             game.tableScore?.completedRounds
               ? "winner-modal has-table-score"
               : "winner-modal"
           }
         >
-          {winner.id === localPlayer.id && <VictoryBurst />}
+          {localWon && <VictoryBurst />}
           <div
             className="round-details"
             role="region"

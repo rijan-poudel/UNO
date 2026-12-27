@@ -107,6 +107,9 @@ export default function RulesSummary({
         ? `Points match to ${active.pointsTarget.toLocaleString("en-US")}`
         : "Most rounds won",
     ],
+    ...(active.teamMode
+      ? [["Teams", "Alternating seats (Team A vs Team B, 4 or 6 players)"]]
+      : []),
   ];
   return (
     <>

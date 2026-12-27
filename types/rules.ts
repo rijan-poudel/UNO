@@ -144,6 +144,12 @@ export interface GameRules {
 
   /** Card points needed to win a points match. */
   pointsTarget: number;
+
+  /**
+   * If true, even tables of 4 or 6 players play in alternating teams
+   * (seats 0 & 2 vs 1 & 3). Partners share round wins and team points.
+   */
+  teamMode: boolean;
 }
 
 /** Sensible defaults matching standard UNO rules. */
@@ -172,6 +178,7 @@ export const defaultRules: GameRules = {
   eliminationHandLimit: 0,
   scoring: "wins",
   pointsTarget: 500,
+  teamMode: false,
 };
 
 /** Immutable official Classic UNO rules. */

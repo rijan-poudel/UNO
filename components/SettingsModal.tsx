@@ -445,6 +445,25 @@ export default function SettingsModal({
                     ))}
                   </SettingSelect>
                 </label>
+                <label className="preference-row">
+                  <span>
+                    <strong>Teams</strong>
+                  </span>
+                  <SettingSelect
+                    className="match-format-select"
+                    aria-label="Team play"
+                    value={rules.teamMode ? "teams" : "solo"}
+                    onChange={(e) =>
+                      onChange({
+                        ...rules,
+                        teamMode: e.target.value === "teams",
+                      })
+                    }
+                  >
+                    <option value="solo">Solo</option>
+                    <option value="teams">2v2 Teams (4 or 6 seats)</option>
+                  </SettingSelect>
+                </label>
                 <RuleProfileManager rules={rules} onChange={onChange}>
                   {(draft, changeDraft) => (
                     <>

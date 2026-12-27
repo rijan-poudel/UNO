@@ -115,6 +115,7 @@ function resolveImmutableRules(
   const matchFormat = {
     scoring: validated.scoring,
     pointsTarget: validated.pointsTarget,
+    teamMode: validated.teamMode,
   };
   if (profileId === 'classic') {
     return {
