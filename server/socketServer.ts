@@ -1,9 +1,10 @@
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
-import { Server } from 'socket.io';
+import { Server, type Socket } from 'socket.io';
 import { FriendStore } from './friendStore';
 import { SocketRateLimiter } from './rateLimiter';
+import { isOriginAllowed, parseConfiguredOrigins } from './originPolicy';
 import {
   RoomSnapshotStore,
   type PersistedRoom,
@@ -88,24 +89,16 @@ type RoomSnapshot = Omit<PrivateRoomSnapshot, 'game'> & {
   game: PrivateRoomSnapshot['game'] | GameState;
 };
 
-const configuredCorsOrigins = (process.env.UNO_CORS_ORIGINS ?? '')
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/$/, ''))
-  .filter(Boolean);
+const configuredCorsOrigins = parseConfiguredOrigins(
+  process.env.UNO_CORS_ORIGINS,
+);
+const originPolicy = {
+  configuredOrigins: configuredCorsOrigins,
+  allowLocal: ALLOW_LOCAL_CORS,
+};
 
 function isAllowedOrigin(origin: string): boolean {
-  const normalized = origin.trim().replace(/\/$/, '');
-  if (configuredCorsOrigins.includes(normalized)) return true;
-  if (!ALLOW_LOCAL_CORS) return false;
-
-  const isLocalhostOrigin =
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized);
-  const isLanOrigin =
-    /^https?:\/\/192\.168\.\d+\.\d+(:\d+)?$/i.test(normalized) ||
-    /^https?:\/\/10\.\d+\.\d+\.\d+(:\d+)?$/i.test(normalized) ||
-    /^https?:\/\/172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+(:\d+)?$/i.test(normalized);
-
-  return isLocalhostOrigin || isLanOrigin;
+  return isOriginAllowed(origin, originPolicy);
 }
 
 type ServerRoomPlayer = PersistedRoomPlayer;
@@ -206,10 +199,17 @@ function clearRoomTimers(roomId: string): void {
   const orphanTimer = orphanedRoomTimers.get(roomId);
   if (orphanTimer) clearTimeout(orphanTimer);
   orphanedRoomTimers.delete(roomId);
+  for (const key of lobbySeatTimers.keys())
+    if (key.startsWith(`${roomId}:`)) clearLobbySeatTimer(key);
   clearWildChoiceTimer(roomId);
 }
 
-function scheduleOrphanCleanup(room: ServerRoom, ioServer: Server): void {
+/** Nobody connected: keep the table briefly so a refresh can find it again. */
+function scheduleOrphanCleanup(
+  room: ServerRoom,
+  ioServer: Server,
+  delayMs = ORPHAN_GAME_GRACE_MS,
+): void {
   if (orphanedRoomTimers.has(room.roomId)) return;
   orphanedRoomTimers.set(
     room.roomId,
@@ -224,8 +224,59 @@ function scheduleOrphanCleanup(room: ServerRoom, ioServer: Server): void {
       clearRoomTimers(room.roomId);
       rooms.delete(room.roomId);
       persistRooms();
-    }, 45_000),
+    }, delayMs),
   );
+}
+
+// A lobby refresh takes a few seconds. Keep the disconnected seat so the host
+// returns as host, then drop it if nobody comes back.
+const ORPHAN_GAME_GRACE_MS = 45_000;
+const ORPHAN_LOBBY_GRACE_MS = 15_000;
+const LOBBY_SEAT_GRACE_MS = 20_000;
+const lobbySeatTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function clearLobbySeatTimer(key: string): void {
+  const timer = lobbySeatTimers.get(key);
+  if (timer) clearTimeout(timer);
+  lobbySeatTimers.delete(key);
+}
+
+function scheduleLobbySeatExpiry(
+  room: ServerRoom,
+  playerId: string,
+  ioServer: Server,
+): void {
+  const key = `${room.roomId}:${playerId}`;
+  clearLobbySeatTimer(key);
+  lobbySeatTimers.set(
+    key,
+    setTimeout(() => {
+      lobbySeatTimers.delete(key);
+      const live = rooms.get(room.roomId);
+      if (live !== room || live.started) return;
+      const index = live.players.findIndex((p) => p.playerId === playerId);
+      if (index === -1 || live.players[index].connected) return;
+      live.players.splice(index, 1);
+      live.tableScore = undefined;
+      ensureHumanHost(live);
+      touchRoom(live);
+      broadcastRoom(ioServer, live);
+      if (!live.players.some((p) => p.connected))
+        scheduleOrphanCleanup(live, ioServer, ORPHAN_LOBBY_GRACE_MS);
+    }, LOBBY_SEAT_GRACE_MS),
+  );
+}
+
+/** The peer address, honouring a proxy only when the deployment trusts one. */
+function clientKey(socket: Socket): string {
+  if (process.env.UNO_TRUST_PROXY === 'true') {
+    const forwarded = socket.handshake.headers['x-forwarded-for'];
+    const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)
+      ?.split(',')[0]
+      .trim();
+    if (first) return `ip:${first}`;
+  }
+  return `ip:${socket.conn.remoteAddress ?? 'unknown'}`;
 }
 
 function tokensMatch(expected: string, actual: string): boolean {
@@ -488,6 +539,7 @@ function createRoomForPlayer(
     rules: resolveImmutableRules(rules, effectiveProfileId),
     profileId: effectiveProfileId,
     lastActivityAt: Date.now(),
+    removedDeviceIds: [],
   };
 
   rooms.set(roomId, room);
@@ -529,7 +581,9 @@ function joinRoomAsPlayer(
         !tokensMatch(existingPlayerForDevice.reconnectToken, reconnectToken)) ||
         (existingPlayerForDevice.requiresReconnectToken && !reconnectToken))
     ) {
-      throw new Error('Could not verify your seat token. Join as a new session.');
+      throw new Error(
+        'Could not verify your seat token. Join as a new session.',
+      );
     }
     // A refresh may connect before the old transport closes. Move the known
     // device's seat atomically, revoking the stale socket before notifying it.
@@ -546,6 +600,7 @@ function joinRoomAsPlayer(
     const cleanup = orphanedRoomTimers.get(room.roomId);
     if (cleanup) clearTimeout(cleanup);
     orphanedRoomTimers.delete(room.roomId);
+    clearLobbySeatTimer(`${room.roomId}:${existingPlayerForDevice.playerId}`);
     existingPlayerForDevice.socketId = socketId;
     existingPlayerForDevice.connected = true;
     existingPlayerForDevice.ready = false;
@@ -745,7 +800,11 @@ function removeInvitesForRoom(roomId: string, ioServer: Server): void {
   }
 }
 
-function leaveRoomForSocket(socketId: string, ioServer: Server): void {
+function leaveRoomForSocket(
+  socketId: string,
+  ioServer: Server,
+  explicit = false,
+): void {
   const membership = playerBySocket.get(socketId);
   if (!membership) return;
 
@@ -765,12 +824,19 @@ function leaveRoomForSocket(socketId: string, ioServer: Server): void {
     player.socketId = '';
     player.ready = true;
 
+    ensureHumanHost(room);
     runOfflineBotTurns(room);
-  } else {
+  } else if (explicit) {
     room.players.splice(playerIndex, 1);
     room.tableScore = undefined;
+    ensureHumanHost(room);
+  } else {
+    // A dropped lobby connection keeps its seat for a moment: a refresh must
+    // not hand the table to somebody else or make the host a newcomer.
+    player.connected = false;
+    player.socketId = '';
+    scheduleLobbySeatExpiry(room, player.playerId, ioServer);
   }
-  ensureHumanHost(room);
 
   const hasConnectedPlayers = room.players.some((p) => p.connected);
   if (!hasConnectedPlayers) {
@@ -782,7 +848,11 @@ function leaveRoomForSocket(socketId: string, ioServer: Server): void {
     botTimers.delete(room.roomId);
     // Keep a short reconnect window when the final human refreshes their page.
     touchRoom(room);
-    scheduleOrphanCleanup(room, ioServer);
+    scheduleOrphanCleanup(
+      room,
+      ioServer,
+      room.started ? ORPHAN_GAME_GRACE_MS : ORPHAN_LOBBY_GRACE_MS,
+    );
     return;
   }
 
@@ -834,7 +904,7 @@ function handleGameAction(
   socketId: string,
   payload: RoomActionPayload,
   ioServer: Server,
-): void {
+): boolean {
   if (!room.started || !room.game) {
     throw new Error('Game has not started.');
   }
@@ -854,7 +924,8 @@ function handleGameAction(
 
   if (action.type === 'resumeControl') {
     room.game = resumePlayerControl(state, actorPlayerId);
-    return;
+    if (room.game !== state) touchRoom(room);
+    return room.game !== state;
   }
 
   if (
@@ -1009,8 +1080,14 @@ function handleGameAction(
       );
     }
   }
+  // Any deliberate action hands an auto-played seat back to its human. A no-op
+  // (an ignored UNO call, a cancelled choice that was not open) must not
+  // rebroadcast every hand or rewrite the room snapshot.
   room.game = resumePlayerControl(room.game, actorPlayerId);
-  touchRoom(room);
+  const changed =
+    room.game !== state || room.pendingColorChoice !== activeChoice;
+  if (changed) touchRoom(room);
+  return changed;
 }
 
 const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1092,6 +1169,22 @@ const httpServer = createServer((req, res) => {
   res.end('UNO socket server running');
 });
 const io = new Server(httpServer, {
+  // `cors` only shapes response headers; it never refuses a WebSocket
+  // upgrade. allowRequest is the gate that actually rejects a page the
+  // deployment has not listed. With no origins configured, behaviour is
+  // unchanged (any browser page may connect).
+  allowRequest: (request, callback) => {
+    const origin = request.headers.origin;
+    if (
+      configuredCorsOrigins.length > 0 &&
+      typeof origin === 'string' &&
+      !isAllowedOrigin(origin)
+    ) {
+      callback('Origin not allowed.', false);
+      return;
+    }
+    callback(null, true);
+  },
   cors: {
     origin: (origin, callback) => {
       if (!origin) {
@@ -1187,10 +1280,7 @@ io.on('connection', (socket) => {
   );
   socket.on(
     'social:request',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ requestId: string }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ requestId: string }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'social');
         const parsed = parseSocketPayload(
@@ -1210,10 +1300,7 @@ io.on('connection', (socket) => {
   );
   socket.on(
     'social:respond',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ updated: true }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ updated: true }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'social');
         const parsed = parseSocketPayload(
@@ -1235,10 +1322,7 @@ io.on('connection', (socket) => {
   );
   socket.on(
     'social:remove',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ updated: true }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ updated: true }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'social');
         const parsed = parseSocketPayload(
@@ -1266,10 +1350,7 @@ io.on('connection', (socket) => {
   );
   socket.on(
     'profile:avatar',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ updated: true }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ updated: true }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'default');
         const { avatarId } = parseSocketPayload(
@@ -1318,10 +1399,7 @@ io.on('connection', (socket) => {
   );
   socket.on(
     'presence:update',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ friendCode: string }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ friendCode: string }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'default');
         const parsed = parseSocketPayload(presenceUpdateSchema, payload);
@@ -1365,6 +1443,8 @@ io.on('connection', (socket) => {
     ) => {
       try {
         rateLimiter.consume(socket.id, 'room');
+        // Reconnecting must not reset the budget, so count the peer as well.
+        rateLimiter.consumeShared(clientKey(socket), 'ip');
         const parsed = parseSocketPayload(
           roomCreateSchema,
           payload,
@@ -1414,6 +1494,7 @@ io.on('connection', (socket) => {
     ) => {
       try {
         rateLimiter.consume(socket.id, 'room');
+        rateLimiter.consumeShared(clientKey(socket), 'ip');
         const parsed = parseSocketPayload(
           roomJoinSchema,
           payload,
@@ -1433,6 +1514,10 @@ io.on('connection', (socket) => {
         const room = rooms.get(parsed.roomId);
         if (!room) {
           reply?.(ackError('Room not found.'));
+          return;
+        }
+        if (room.removedDeviceIds?.includes(parsed.deviceId)) {
+          reply?.(ackError('The host removed you from this room.'));
           return;
         }
         if (
@@ -1720,10 +1805,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'friend:invite:decline',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ inviteId: string }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ inviteId: string }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'social');
         const parsed = parseSocketPayload(friendInviteDeclineSchema, payload);
@@ -1760,10 +1842,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'room:start',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ room: RoomSnapshot }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ room: RoomSnapshot }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'room');
         const parsed = parseSocketPayload(
@@ -1857,10 +1936,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'room:set-rules',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ room: RoomSnapshot }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ room: RoomSnapshot }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'room');
         const parsed = parseSocketPayload(
@@ -1911,10 +1987,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'room:add-bot',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ room: RoomSnapshot }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ room: RoomSnapshot }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'room');
         const { roomId } = parseSocketPayload(
@@ -1957,10 +2030,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'room:kick',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ room: RoomSnapshot }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ room: RoomSnapshot }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'room');
         const { roomId, targetPlayerId } = parseSocketPayload(
@@ -2001,6 +2071,11 @@ io.on('connection', (socket) => {
 
         const [removed] = room.players.splice(targetIndex, 1);
         room.tableScore = undefined;
+        // A removed guest cannot walk straight back in while the table stands.
+        room.removedDeviceIds = [
+          ...(room.removedDeviceIds ?? []),
+          removed.deviceId,
+        ];
         if (removed.socketId) {
           const kickedSocket = io.sockets.sockets.get(removed.socketId);
           if (kickedSocket) {
@@ -2041,7 +2116,7 @@ io.on('connection', (socket) => {
         }
 
         socket.leave(roomId);
-        leaveRoomForSocket(socket.id, io);
+        leaveRoomForSocket(socket.id, io, true);
         reply?.({ ok: true, data: { left: true } });
       } catch (error) {
         reply?.(ackError((error as Error).message));
@@ -2051,10 +2126,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'room:ready',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ room: RoomSnapshot }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ room: RoomSnapshot }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'default');
         const { roomId } = parseSocketPayload(
@@ -2099,10 +2171,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'room:return-to-lobby',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ room: RoomSnapshot }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ room: RoomSnapshot }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'room');
         const { roomId } = parseSocketPayload(roomIdOnlySchema, payload);
@@ -2140,10 +2209,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'room:emote',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ sentAt: number }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ sentAt: number }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'emote');
         const parsed = parseSocketPayload(
@@ -2177,10 +2243,7 @@ io.on('connection', (socket) => {
 
   socket.on(
     'game:action',
-    (
-      payload: unknown,
-      reply?: (ack: Ack<{ room: RoomSnapshot }>) => void,
-    ) => {
+    (payload: unknown, reply?: (ack: Ack<{ room: RoomSnapshot }>) => void) => {
       try {
         rateLimiter.consume(socket.id, 'action');
         const parsed = parseSocketPayload(gameActionSchema, payload);
@@ -2190,10 +2253,13 @@ io.on('connection', (socket) => {
           return;
         }
 
-        handleGameAction(room, socket.id, parsed as RoomActionPayload, io);
-        runOfflineBotTurns(room);
+        if (
+          handleGameAction(room, socket.id, parsed as RoomActionPayload, io)
+        ) {
+          runOfflineBotTurns(room);
+          broadcastRoom(io, room);
+        }
         const snapshot = snapshotForSocket(room, socket.id);
-        broadcastRoom(io, room);
         reply?.({ ok: true, data: { room: snapshot } });
       } catch (error) {
         reply?.(ackError((error as Error).message));

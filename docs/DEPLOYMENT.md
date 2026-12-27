@@ -25,11 +25,13 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for engine/state flow details and [CASE_S
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `PORT` / `UNO_SOCKET_PORT` | `3001` | HTTP + WebSocket listen port (exposes `/health` JSON). |
-| `UNO_CORS_ORIGINS` | `""` | Comma-separated allowed frontend origins (e.g., `https://uno-wheat-ten.vercel.app`). |
+| `UNO_CORS_ORIGINS` | `""` | Comma-separated allowed frontend origins (e.g., `https://uno-wheat-ten.vercel.app`). Once set, socket connections from any other browser origin are refused (preview URLs included). Unset accepts every page. |
+| `UNO_TRUST_PROXY` | unset | Set to `true` behind a proxy you control so per-address room limits count real clients instead of the proxy. |
 | `UNO_ALLOW_LOCAL_CORS` | unset | Set to `true` to allow localhost/LAN origins when testing with `NODE_ENV=production`. |
 | `UNO_MAX_ROOMS` | `1000` | Concurrent room cap before evicting idle rooms / rejecting new creates. |
 | `UNO_ROOM_SNAPSHOT_FILE` | unset | Optional file path for atomic JSON room snapshot persistence across graceful shutdowns (`SIGINT`/`SIGTERM`). Defaults to pure in-memory storage for zero-config local dev. |
 | `UNO_RATE_LIMIT_ROOM` / `_SOCIAL` / `_ACTION` / `_EMOTE` | env-scaled | Optional overrides for per-socket sliding-window rate limits. |
+| `UNO_RATE_LIMIT_IP` | `120` | Room create/join attempts per 10 s per client address; survives reconnects. |
 
 ---
 

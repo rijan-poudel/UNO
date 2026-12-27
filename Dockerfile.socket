@@ -7,5 +7,12 @@ RUN npm ci --omit=dev
 COPY server ./server
 COPY lib ./lib
 COPY types ./types
+# Writable social store for deployments that do not mount a volume.
+RUN mkdir -p /app/.data && chown node:node /app/.data
+USER node
 EXPOSE 3001
-CMD ["npm", "run", "start:socket"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD wget -qO- http://127.0.0.1:3001/health || exit 1
+# tsx registers in-process, so SIGTERM reaches node directly and the
+# shutdown flush runs; a package manager in between would swallow it.
+CMD ["node", "--import", "tsx", "server/socketServer.ts"]

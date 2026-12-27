@@ -24,6 +24,9 @@ import type { GameState } from "../../types/game";
 interface Props {
   savedGame?: GameState | null;
   onResume?: () => void;
+  /** An online table dropped recently enough that its seat can still be retaken. */
+  savedRoom?: { roomId: string } | null;
+  onRejoinRoom?: () => void;
   rules: Partial<GameRules>;
   controls: ReactNode;
   onQuickPlay: () => void;
@@ -95,6 +98,22 @@ export default function HomeScreen(props: Props) {
           </div>
         </div>
         <section className="launch-play" aria-label="Choose how to play">
+          {props.savedRoom && props.onRejoinRoom && (
+            <button className="launch-resume" onClick={props.onRejoinRoom}>
+              <span className="launch-resume-card" aria-hidden="true">
+                <UnoCard
+                  card={{ id: "rejoin", color: "wild", value: "wild" }}
+                  faceDown
+                  sizeMultiplier={0.32}
+                />
+              </span>
+              <span>
+                <strong>Rejoin your table</strong>
+                <small>Room {props.savedRoom.roomId}</small>
+              </span>
+              <ArrowRight size={20} aria-hidden="true" />
+            </button>
+          )}
           {props.savedGame && (
             <button className="launch-resume" onClick={props.onResume}>
               <span className="launch-resume-card" aria-hidden="true">

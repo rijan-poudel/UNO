@@ -352,6 +352,11 @@ export default function Home() {
       <>
         <HomeScreen
           savedGame={local.savedGame}
+          savedRoom={online.savedRoom}
+          onRejoinRoom={async () => {
+            const refusal = await online.rejoinSavedRoom();
+            if (refusal) toast.error(refusal);
+          }}
           onResume={() => {
             if (!local.resumeGame()) {
               toast.error(

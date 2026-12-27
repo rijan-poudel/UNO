@@ -1,5 +1,6 @@
-// Sliding-window per-socket rate limiter for Socket.IO handlers.
-export type RateBucket = 'room' | 'social' | 'action' | 'emote' | 'default';
+// Sliding-window rate limiter for Socket.IO handlers.
+export type RateBucket =
+  'room' | 'social' | 'action' | 'emote' | 'default' | 'ip';
 
 interface BucketConfig {
   limit: number;
@@ -11,6 +12,12 @@ const isProduction = process.env.NODE_ENV === 'production';
 const DEFAULT_CONFIGS: Record<RateBucket, BucketConfig> = {
   room: {
     limit: Number(process.env.UNO_RATE_LIMIT_ROOM ?? (isProduction ? 25 : 250)),
+    windowMs: 10_000,
+  },
+  // Counted per peer address rather than per socket, so a reconnect cannot
+  // reset it. Generous: whole rooms share an address behind a proxy.
+  ip: {
+    limit: Number(process.env.UNO_RATE_LIMIT_IP ?? (isProduction ? 120 : 5000)),
     windowMs: 10_000,
   },
   social: {
@@ -26,9 +33,7 @@ const DEFAULT_CONFIGS: Record<RateBucket, BucketConfig> = {
     windowMs: 5_000,
   },
   emote: {
-    limit: Number(
-      process.env.UNO_RATE_LIMIT_EMOTE ?? (isProduction ? 4 : 20),
-    ),
+    limit: Number(process.env.UNO_RATE_LIMIT_EMOTE ?? (isProduction ? 4 : 20)),
     windowMs: 8_000,
   },
   default: {
@@ -39,14 +44,30 @@ const DEFAULT_CONFIGS: Record<RateBucket, BucketConfig> = {
   },
 };
 
+const BUCKERS: readonly RateBucket[] = [
+  'room',
+  'social',
+  'action',
+  'emote',
+  'default',
+];
+
 export class SocketRateLimiter {
   private readonly hits = new Map<string, number[]>();
 
   consume(socketId: string, bucket: RateBucket, now = Date.now()): void {
+    this.take(`${socketId}:${bucket}`, bucket, now);
+  }
+
+  /** A budget that outlives any one connection, keyed by the caller. */
+  consumeShared(key: string, bucket: RateBucket, now = Date.now()): void {
+    this.take(`shared:${key}:${bucket}`, bucket, now);
+  }
+
+  private take(key: string, bucket: RateBucket, now: number): void {
     const config = DEFAULT_CONFIGS[bucket];
     if (!Number.isFinite(config.limit) || config.limit <= 0) return;
 
-    const key = `${socketId}:${bucket}`;
     const cutoff = now - config.windowMs;
     const timestamps = (this.hits.get(key) ?? []).filter((t) => t > cutoff);
 
@@ -60,14 +81,14 @@ export class SocketRateLimiter {
   }
 
   clearSocket(socketId: string): void {
-    for (const bucket of ['room', 'social', 'action', 'default'] as const) {
+    for (const bucket of BUCKERS) {
       this.hits.delete(`${socketId}:${bucket}`);
     }
   }
 
   prune(now = Date.now()): void {
     for (const [key, timestamps] of this.hits) {
-      const bucket = (key.split(':').at(-1) ?? 'default') as RateBucket;
+      const bucket = key.split(':').at(-1) as RateBucket;
       const windowMs = (DEFAULT_CONFIGS[bucket] ?? DEFAULT_CONFIGS.default)
         .windowMs;
       const fresh = timestamps.filter((t) => t > now - windowMs);
