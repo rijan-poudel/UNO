@@ -1548,12 +1548,24 @@ io.on('connection', (socket) => {
           reply?.(ackError('The host removed you from this room.'));
           return;
         }
-        if (
-          room.started &&
-          !room.players.some((player) => player.deviceId === parsed.deviceId)
-        ) {
+        const isReturning = room.players.some(
+          (player) => player.deviceId === parsed.deviceId,
+        );
+        const betweenRounds = room.started && Boolean(room.game?.winnerId);
+        if (room.started && !isReturning && !betweenRounds) {
           reply?.(ackError('Game already started for this room.'));
           return;
+        }
+        // Allow newcomers to join once a round finishes by returning everyone cleanly to the lobby.
+        if (betweenRounds && !isReturning) {
+          const timer = botTimers.get(room.roomId);
+          if (timer) clearTimeout(timer);
+          botTimers.delete(room.roomId);
+          clearWildChoiceTimer(room.roomId);
+          room.started = false;
+          room.game = null;
+          room.pendingColorChoice = null;
+          for (const player of room.players) player.ready = player.isBot;
         }
 
         const { playerId, reconnectToken } = joinRoomAsPlayer(
