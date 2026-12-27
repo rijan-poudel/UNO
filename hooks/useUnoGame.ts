@@ -580,7 +580,7 @@ export function useUnoGame(paused = false) {
     !game?.pendingRoulette &&
     (game?.pendingDraw ?? 0) === 0 &&
     playableCardIds.size > 0 &&
-    !(game?.rules.gameMode === 'no_mercy' && game.rules.drawUntilPlayable);
+    !game?.rules.drawUntilPlayable;
   const hasPendingStackOption = !!(
     game &&
     localPlayer &&

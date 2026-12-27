@@ -48,7 +48,9 @@ export type LastAction =
   | { type: "pass"; playerId: string }
   | { type: "declareUno"; playerId: string }
   | { type: "callOut"; callerId: string; targetId: string; penalty: number }
-  | { type: "mercyElimination"; playerId: string };
+  | { type: "mercyElimination"; playerId: string }
+  /** Nobody could play or draw; the lightest hand took a deadlocked table. */
+  | { type: "deadlock"; playerId: string };
 
 // ── Game State ────────────────────────────────────────────────────────────────
 
@@ -78,6 +80,11 @@ export interface GameState {
   turnDeadlineAt?: number | null;
   /** Human seats temporarily driven by bots after missing their deadline. */
   autoPlayPlayerIds?: string[];
+  /**
+   * Fingerprints of recent positions (engine only; never sent or saved).
+   * The same position recurring means no sequence of moves can finish the round.
+   */
+  recentPositions?: string[];
   /** All participants in order. Index positions are stable for the game's life. */
   players: Player[];
 

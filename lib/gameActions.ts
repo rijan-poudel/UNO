@@ -22,6 +22,8 @@ import { advanceTurn, getNextPlayerIndex } from './turns';
 import { shuffleDeck } from './deck';
 
 const MAX_DRAW_UNTIL_PLAYABLE = 200;
+/** Upper bound for one voluntary draw-until-playable search. */
+export const MAX_VOLUNTARY_DRAW_UNTIL_PLAYABLE = 10;
 
 export interface PlayOptions {
   secondCardId?: string;
@@ -239,6 +241,55 @@ export function applyMercyRule(state: GameState): GameState {
     : updated;
 }
 
+/**
+ * Nothing left to draw and no active player holds anything that matches the
+ * table. Every seat would pass forever, so the lightest hand takes the round.
+ */
+function isDeadlocked(state: GameState): boolean {
+  if (state.drawPile.length || (state.outOfPlayPile?.length ?? 0) > 0)
+    return false;
+  const top = state.discardPile[state.discardPile.length - 1];
+  return !state.players.some(
+    (player) =>
+      !player.eliminated &&
+      player.hand.some(
+        (card) =>
+          card.color === 'wild' ||
+          card.color === state.activeColor ||
+          card.value === top?.value,
+      ),
+  );
+}
+
+function resolveDeadlock(state: GameState): GameState {
+  const active = state.players
+    .map((player, index) => ({ player, index }))
+    .filter(({ player }) => !player.eliminated);
+  const fewest = Math.min(...active.map(({ player }) => player.hand.length));
+  const taker =
+    active.find(
+      ({ player, index }) =>
+        player.hand.length === fewest && index === state.currentPlayerIndex,
+    ) ?? active.find(({ player }) => player.hand.length === fewest);
+  if (!taker) {
+    return advanceTurn({
+      ...state,
+      lastAction: {
+        type: 'draw',
+        playerId: state.players[state.currentPlayerIndex].id,
+        count: 0,
+      },
+    });
+  }
+  return {
+    ...state,
+    winnerId: taker.player.id,
+    pendingDraw: 0,
+    pendingDrawType: null,
+    lastAction: { type: 'deadlock', playerId: taker.player.id },
+  };
+}
+
 // ── Card effect resolution ────────────────────────────────────────────────────
 
 /**
@@ -427,9 +478,8 @@ function resolveCardEffect(
         ...state,
         activeColor: requireChosenColor(),
       });
-      const nextSeat =
-        (playedByIndex + state.direction + state.players.length) %
-        state.players.length;
+      // Deal from the next active seat so a knocked-out player never receives.
+      const nextSeat = getNextPlayerIndex(state, 1);
       result = shuffleHandsStartingFrom(result, nextSeat);
       const prevAction = result.lastAction;
       return {
@@ -471,8 +521,10 @@ export function playCard(
     throw new Error('Choose a color for Color Roulette first.');
 
   const isJumpIn = playerIndex !== state.currentPlayerIndex;
+  // A jump-in starts its own turn: the previous seat's voluntary draw never
+  // restricts the card the jumper may throw.
   const effectiveState = isJumpIn
-    ? { ...state, currentPlayerIndex: playerIndex }
+    ? { ...state, currentPlayerIndex: playerIndex, drawnThisTurn: false }
     : state;
 
   const player = state.players[playerIndex];
@@ -503,16 +555,17 @@ export function playCard(
   }
   const second = options.secondCardId ? choice.cards[1] : undefined;
 
-  // Validate legality (also checks turn ownership).
-  if (!canPlayCard(card, effectiveState, playerIndex)) {
+  // Validate legality. Both paths share the seat restrictions, so a card the
+  // hand shows as legal is exactly what the engine and the server accept.
+  if (isJumpIn) {
+    if (!canJumpInPlay(card, state, playerIndex)) {
+      throw new Error(
+        'Jump-in is only allowed with an exact match to the top discard.',
+      );
+    }
+  } else if (!canPlayCard(card, state, playerIndex)) {
     throw new Error(
       `Card "${card.color} ${card.value}" cannot be played in the current state.`,
-    );
-  }
-
-  if (isJumpIn && !canJumpInPlay(card, state)) {
-    throw new Error(
-      'Jump-in is only allowed with an exact match to the top discard.',
     );
   }
 
@@ -524,9 +577,7 @@ export function playCard(
     card.value !== 'wildSkip2' &&
     card.value !== 'wildTargetDraw2' &&
     card.value !== 'wildForcedSwap' &&
-    !(['red', 'yellow', 'green', 'blue'] as readonly unknown[]).includes(
-      chosenColor,
-    )
+    !STANDARD_COLORS.includes(chosenColor as CardColor)
   ) {
     throw new Error(
       'You must choose a non-wild color when playing a wild or wild4 card.',
@@ -668,7 +719,13 @@ export function drawOneCard(state: GameState, playerIndex: number): GameState {
 
   if (state.rules.drawUntilPlayable) {
     let draws = 0;
-    while (drawn.length > 0 && draws < MAX_DRAW_UNTIL_PLAYABLE) {
+    while (
+      drawn.length > 0 &&
+      draws < MAX_DRAW_UNTIL_PLAYABLE &&
+      // A long miss keeps the cards and ends the search; it never drains the
+      // whole discard pile back into one hand.
+      drawn.length < MAX_VOLUNTARY_DRAW_UNTIL_PLAYABLE
+    ) {
       if (
         state.rules.eliminationHandLimit > 0 &&
         player.hand.length + drawn.length >= state.rules.eliminationHandLimit
@@ -696,7 +753,9 @@ export function drawOneCard(state: GameState, playerIndex: number): GameState {
   }
 
   if (drawn.length === 0) {
-    // Edge case: no cards available anywhere. Pass the turn.
+    // Nothing left to draw anywhere. A table where nobody can play either
+    // would pass forever; otherwise pass the turn.
+    if (isDeadlocked(afterDraw)) return resolveDeadlock(afterDraw);
     return advanceTurn({
       ...state,
       lastAction: { type: 'draw', playerId: player.id, count: 0 },
@@ -786,7 +845,6 @@ export function passTurn(state: GameState, playerIndex: number): GameState {
     throw new Error('Draw before passing your turn.');
   }
   if (
-    state.rules.gameMode === 'no_mercy' &&
     state.rules.drawUntilPlayable &&
     state.players[playerIndex].hand.some((card) =>
       canPlayCard(card, state, playerIndex),

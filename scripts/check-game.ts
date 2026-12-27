@@ -16,6 +16,7 @@ import './check-entry';
 import './check-controller';
 import './check-game-activity';
 import './check-practice';
+import './check-engine-fuzz';
 import {
   getCardFlight,
   getDealDelay,

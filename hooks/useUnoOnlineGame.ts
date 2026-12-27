@@ -1387,7 +1387,7 @@ export function useUnoOnlineGame() {
     !game?.pendingRoulette &&
     (game?.pendingDraw ?? 0) === 0 &&
     playableCardIds.size > 0 &&
-    !(game?.rules.gameMode === 'no_mercy' && game.rules.drawUntilPlayable);
+    !game?.rules.drawUntilPlayable;
   const pendingColorChoice = state.room?.pendingColorChoice ?? null;
   const pendingWild = useMemo(() => {
     if (game?.pendingRoulette?.playerId === state.playerId)

@@ -242,15 +242,52 @@ export function getBotMove(state: GameState, playerIndex: number): BotAction {
   }
 
   const difficulty = state.rules.botDifficulty ?? 'standard';
+  const rivals = state.players.filter(
+    (entry, i) => i !== playerIndex && !entry.eliminated,
+  );
+  const smallestRivalHand = Math.min(
+    ...rivals.map((entry) => entry.hand.length),
+  );
+  // Cards this seat keeps when the candidate leaves the hand.
+  const kept = player.hand.length - 1;
+  /** Harm a greedy score cannot see: swaps that grow this hand, self-draws. */
+  const selfHarm = (card: Card): number => {
+    // With two survivors the Wild Reverse Draw Four skips the rival and
+    // makes this seat draw four.
+    if (
+      card.value === 'wildReverseDraw4' &&
+      rivals.length === 1 &&
+      player.hand.length > 1
+    )
+      return 500;
+    if (
+      (state.rules.sevenZero && card.value === '7') ||
+      card.value === 'wildForcedSwap'
+    )
+      return smallestRivalHand > kept ? 500 : 0;
+    return 0;
+  };
+  const baseScore = (card: Card) =>
+    difficulty === 'tactical'
+      ? scoreTacticalCard(card, player.hand, state)
+      : scoreCard(card);
   const best =
     difficulty === 'casual'
       ? playable[0]
-      : [...playable].sort((a, b) =>
-          difficulty === 'tactical'
-            ? scoreTacticalCard(b, player.hand, state) -
-              scoreTacticalCard(a, player.hand, state)
-            : scoreCard(b) - scoreCard(a),
-        )[0];
+      : playable
+          .map((card) => ({ card, value: baseScore(card) - selfHarm(card) }))
+          .sort((a, b) => b.value - a.value)[0].card;
+
+  // Every legal play would hurt this seat: take the cards instead of throwing.
+  if (difficulty !== 'casual' && playable.every((card) => selfHarm(card) > 0)) {
+    if (state.pendingDraw > 0) return { action: 'drawRequired' };
+    // Draw-until-playable tables forbid passing a playable drawn card.
+    if (state.drawnThisTurn) {
+      if (!state.rules.drawUntilPlayable) return { action: 'pass' };
+    } else {
+      return { action: 'draw' };
+    }
+  }
 
   const chosenColor =
     best.color === 'wild' && state.rules.gameMode !== 'all_wild'
@@ -322,6 +359,31 @@ function botRemembersUno(game: GameState, index: number): boolean {
   return (hash >>> 0) % 100 >= missPercent;
 }
 
+function applyMove(
+  state: GameState,
+  index: number,
+  move: BotAction,
+): GameState {
+  if (move.action === 'drawRequired') return drawRequiredCards(state, index);
+  if (move.action === 'pass') return passTurn(state, index);
+  if (move.action === 'draw') return drawOneCard(state, index);
+  return playCard(state, index, move.cardId, move.chosenColor, {
+    secondCardId: move.secondCardId,
+    targetPlayerId: move.targetPlayerId,
+  });
+}
+
+/** The most conservative legal step from any reachable position. */
+function safestMove(state: GameState, index: number): GameState {
+  if (state.pendingDraw > 0) return drawRequiredCards(state, index);
+  if (state.drawnThisTurn) return passTurn(state, index);
+  try {
+    return drawOneCard(state, index);
+  } catch {
+    return passTurn(state, index);
+  }
+}
+
 /** Execute one recommendation, publishing draws before any follow-up play. */
 export function playBotStep(game: GameState): GameState {
   if (game.winnerId) return game;
@@ -332,22 +394,28 @@ export function playBotStep(game: GameState): GameState {
       index,
       getBotPreferredColor(game.players[index].hand),
     );
+  // A knocked-out seat can never be caught out; accusing one throws.
   const target = game.players.findIndex(
     (player, seat) =>
-      seat !== index && player.hand.length === 1 && !player.saidUno,
+      seat !== index &&
+      !player.eliminated &&
+      player.hand.length === 1 &&
+      !player.saidUno,
   );
   const state = target < 0 ? game : callOutUno(game, index, target);
   if (state.winnerId) return state;
-  const move = getBotMove(state, index);
   let next: GameState;
-  if (move.action === 'drawRequired') next = drawRequiredCards(state, index);
-  else if (move.action === 'pass') next = passTurn(state, index);
-  else if (move.action === 'draw') next = drawOneCard(state, index);
-  else
-    next = playCard(state, index, move.cardId, move.chosenColor, {
-      secondCardId: move.secondCardId,
-      targetPlayerId: move.targetPlayerId,
-    });
+  try {
+    next = applyMove(state, index, getBotMove(state, index));
+  } catch (error) {
+    // A rejected recommendation must never freeze the table.
+    if (process.env.NODE_ENV !== 'production')
+      console.error(
+        '[bot] move rejected; playing the safest legal move',
+        error,
+      );
+    next = safestMove(state, index);
+  }
 
   if (
     !next.winnerId &&

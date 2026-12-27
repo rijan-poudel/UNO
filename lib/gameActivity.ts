@@ -36,6 +36,8 @@ export function describeGameAction(
       return `${name(action.callerId)} caught ${name(action.targetId)} · +${action.penalty} ${action.penalty === 1 ? 'card' : 'cards'}`;
     case 'mercyElimination':
       return `${name(action.playerId)} was knocked out by the Mercy Rule.`;
+    case 'deadlock':
+      return `Nobody could play or draw · ${name(action.playerId)} holds the fewest cards`;
   }
 }
 
@@ -65,10 +67,7 @@ function splitColorTokens(chunk: string): ActivitySegment[] {
       out.push({ kind: 'uno', text: raw });
     } else if (match[1] || match[3]) {
       const colorWord = (match[1] ?? match[3]).toLowerCase() as
-        | 'red'
-        | 'blue'
-        | 'green'
-        | 'yellow';
+        'red' | 'blue' | 'green' | 'yellow';
       out.push({ kind: 'cardColor', text: raw, color: colorWord });
     } else {
       out.push({ kind: 'cardColor', text: raw, color: 'wild' });
