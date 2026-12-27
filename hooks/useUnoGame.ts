@@ -21,6 +21,7 @@ import { initializeGame } from '../lib/gameSetup';
 import { describeGameAction } from '../lib/gameActivity';
 import {
   playCard as enginePlayCard,
+  challengeWild4 as engineChallengeWild4,
   drawOneCard,
   chooseRouletteColor,
   drawRequiredCards,
@@ -29,7 +30,11 @@ import {
   callOutUno,
   type PlayOptions,
 } from '../lib/gameActions';
-import { canPlayCard, getPlayableCards } from '../lib/gameRules';
+import {
+  canChallengeWild4,
+  canPlayCard,
+  getPlayableCards,
+} from '../lib/gameRules';
 import { playBotStep } from '../lib/botSupport';
 import { usePlayerActivity } from './usePlayerActivity';
 import { getPlayerName, subscribePlayerName } from '../lib/playerNames';
@@ -418,6 +423,20 @@ export function useUnoGame(paused = false) {
     }
   }, [game, dispatchHuman]);
 
+  // ── Human: challenge a Wild Draw Four ────────────────────────────────────
+
+  const challengeWild4 = useCallback(() => {
+    if (!game || !canChallengeWild4(game, localPlayerIndex)) return;
+    try {
+      dispatchHuman({
+        type: 'PLAY',
+        game: engineChallengeWild4(game, localPlayerIndex),
+      });
+    } catch (e) {
+      reportHookError('challengeWild4 error', e);
+    }
+  }, [game, localPlayerIndex, dispatchHuman]);
+
   // ── Human: pass after drawing ─────────────────────────────────────────────
 
   const pass = useCallback(() => {
@@ -580,7 +599,7 @@ export function useUnoGame(paused = false) {
     !game?.pendingRoulette &&
     (game?.pendingDraw ?? 0) === 0 &&
     playableCardIds.size > 0 &&
-    !(game?.rules.gameMode === 'no_mercy' && game.rules.drawUntilPlayable);
+    !game?.rules.drawUntilPlayable;
   const hasPendingStackOption = !!(
     game &&
     localPlayer &&
@@ -651,14 +670,25 @@ export function useUnoGame(paused = false) {
     playableCardIds,
     canPass,
     hasPendingStackOption,
+    canChallenge:
+      !!game && !!localPlayer && !localPlayer.isBot
+        ? canChallengeWild4(game, localPlayerIndex)
+        : false,
+    isAway: !!(
+      game &&
+      localPlayer &&
+      game.autoPlayPlayerIds?.includes(localPlayer.id)
+    ),
     // Actions
     startGame,
     startRematch,
     savedGame,
     resumeGame,
+    resumeControl,
     selectCard,
     confirmWildColor,
     cancelWild,
+    challengeWild4,
     drawCard,
     pass,
     sayUno,

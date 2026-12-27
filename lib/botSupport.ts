@@ -8,11 +8,13 @@
 
 import type { Card, CardColor } from '../types/card';
 import type { GameState } from '../types/game';
-import { STANDARD_COLORS } from '../types/card';
+import { getSideColors } from '../types/card';
+import { areTeammates, isTeamGame } from './teams';
 import { getCardPlayChoices, getPlayableCards } from './gameRules';
 import { getNextPlayerIndex } from './turns';
 import {
   callOutUno,
+  challengeWild4,
   chooseRouletteColor,
   declareUno,
   drawOneCard,
@@ -20,6 +22,7 @@ import {
   passTurn,
   playCard,
 } from './gameActions';
+import { canChallengeWild4 } from './gameRules';
 import type { BotDifficulty } from '../types/rules';
 
 export const BOT_DIFFICULTY_OPTIONS = [
@@ -77,24 +80,24 @@ export type BotAction =
  * Ties are broken in color-array order (red > yellow > green > blue).
  * Falls back to 'red' when the hand contains only wild cards.
  */
-export function getBotPreferredColor(hand: Card[]): CardColor {
-  const counts: Record<string, number> = {
-    red: 0,
-    yellow: 0,
-    green: 0,
-    blue: 0,
-  };
+export function getBotPreferredColor(
+  hand: Card[],
+  side: 'light' | 'dark' = 'light',
+): CardColor {
+  const palette = getSideColors(side);
+  const counts: Record<string, number> = {};
+  for (const color of palette) counts[color] = 0;
 
   for (const card of hand) {
-    if (card.color !== 'wild') {
-      counts[card.color] = (counts[card.color] ?? 0) + 1;
+    if (card.color !== 'wild' && counts[card.color] !== undefined) {
+      counts[card.color] += 1;
     }
   }
 
-  let best: CardColor = 'red';
+  let best: CardColor = palette[0];
   let bestCount = -1;
 
-  for (const color of STANDARD_COLORS) {
+  for (const color of palette) {
     if (counts[color] > bestCount) {
       bestCount = counts[color];
       best = color;
@@ -117,14 +120,22 @@ export function getBotPreferredColor(hand: Card[]): CardColor {
  */
 function scoreCard(card: Card): number {
   switch (card.value) {
+    case 'wildDrawColor':
+      return 115;
     case 'wildDraw10':
       return 120;
     case 'wildDraw6':
       return 110;
     case 'wildReverseDraw4':
       return 105;
+    case 'draw5':
+      return 102;
     case 'wild4':
       return 100;
+    case 'draw1':
+      return 70;
+    case 'flip':
+      return 62;
     case 'draw4':
       return 95;
     case 'shuffle':
@@ -242,19 +253,76 @@ export function getBotMove(state: GameState, playerIndex: number): BotAction {
   }
 
   const difficulty = state.rules.botDifficulty ?? 'standard';
+  const rivals = state.players.filter(
+    (entry, i) => i !== playerIndex && !entry.eliminated,
+  );
+  const smallestRivalHand = Math.min(
+    ...rivals.map((entry) => entry.hand.length),
+  );
+  // Cards this seat keeps when the candidate leaves the hand.
+  const kept = player.hand.length - 1;
+  /** Harm a greedy score cannot see: swaps that grow this hand, self-draws. */
+  const selfHarm = (card: Card): number => {
+    // With two survivors the Wild Reverse Draw Four skips the rival and
+    // makes this seat draw four.
+    if (
+      card.value === 'wildReverseDraw4' &&
+      rivals.length === 1 &&
+      player.hand.length > 1
+    )
+      return 500;
+    if (
+      (state.rules.sevenZero && card.value === '7') ||
+      card.value === 'wildForcedSwap'
+    )
+      return smallestRivalHand > kept ? 500 : 0;
+    return 0;
+  };
+  const baseScore = (card: Card) =>
+    difficulty === 'tactical'
+      ? scoreTacticalCard(card, player.hand, state)
+      : scoreCard(card);
+  /**
+   * A Draw Four played against the color is a bluff the next player may call.
+   * From public information it is only worth the risk against a rival about
+   * to go out; casual seats never weigh it.
+   */
+  const bluffCost = (card: Card): number => {
+    if (
+      card.value !== 'wild4' ||
+      !state.rules.challengeWild4 ||
+      state.rules.gameMode === 'all_wild' ||
+      state.pendingDraw > 0 ||
+      !player.hand.some((entry) => entry.color === state.activeColor)
+    )
+      return 0;
+    const nextCount = state.players[getNextPlayerIndex(state)].hand.length;
+    return nextCount <= 2 ? 0 : difficulty === 'tactical' ? 60 : 100;
+  };
   const best =
     difficulty === 'casual'
       ? playable[0]
-      : [...playable].sort((a, b) =>
-          difficulty === 'tactical'
-            ? scoreTacticalCard(b, player.hand, state) -
-              scoreTacticalCard(a, player.hand, state)
-            : scoreCard(b) - scoreCard(a),
-        )[0];
+      : playable
+          .map((card) => ({
+            card,
+            value: baseScore(card) - selfHarm(card) - bluffCost(card),
+          }))
+          .sort((a, b) => b.value - a.value)[0].card;
+
+  // Every legal play would hurt this seat: take the cards instead of throwing.
+  if (difficulty !== 'casual' && playable.every((card) => selfHarm(card) > 0)) {
+    if (state.pendingDraw > 0) return { action: 'drawRequired' };
+    // Draw-until-playable tables forbid passing a playable drawn card.
+    if (state.drawnThisTurn) {
+      if (!state.rules.drawUntilPlayable) return { action: 'pass' };
+    } else {
+      return { action: 'draw' };
+    }
+  }
 
   const chosenColor =
     best.color === 'wild' && state.rules.gameMode !== 'all_wild'
-      ? getBotPreferredColor(player.hand)
+      ? getBotPreferredColor(player.hand, state.flipSide)
       : undefined;
 
   let targetPlayerId: string | undefined;
@@ -266,6 +334,12 @@ export function getBotMove(state: GameState, playerIndex: number): BotAction {
     let minCards = Infinity;
     for (let i = 0; i < state.players.length; i++) {
       if (i === playerIndex || state.players[i].eliminated) continue;
+      // Never target a teammate with a forced draw or hand swap.
+      if (
+        isTeamGame(state) &&
+        areTeammates(state.players, player.id, state.players[i].id)
+      )
+        continue;
       if (state.players[i].hand.length < minCards) {
         minCards = state.players[i].hand.length;
         targetPlayerId = state.players[i].id;
@@ -322,6 +396,55 @@ function botRemembersUno(game: GameState, index: number): boolean {
   return (hash >>> 0) % 100 >= missPercent;
 }
 
+/**
+ * Whether a bot tests the Draw Four aimed at it. The decision uses only public
+ * information — a seat about to go out is the bluff worth catching — and stays
+ * deterministic for a given turn. Unattended human seats take the cards.
+ */
+function botChallenges(game: GameState, index: number): boolean {
+  const player = game.players[index];
+  const offender = game.players.find(
+    (entry) => entry.id === game.pendingChallenge?.offenderId,
+  );
+  if (!player.isBot || !offender) return false;
+  if (isTeamGame(game) && areTeammates(game.players, player.id, offender.id))
+    return false;
+  const base = { casual: 25, standard: 40, tactical: 55 }[
+    game.rules.botDifficulty ?? 'standard'
+  ];
+  const chance = Math.min(85, base + (offender.hand.length <= 1 ? 30 : 0));
+  let hash = 2166136261;
+  for (const character of `${game.roundId ?? ''}:${game.turnCount}:${player.id}:challenge`) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  }
+  return (hash >>> 0) % 100 < chance;
+}
+
+function applyMove(
+  state: GameState,
+  index: number,
+  move: BotAction,
+): GameState {
+  if (move.action === 'drawRequired') return drawRequiredCards(state, index);
+  if (move.action === 'pass') return passTurn(state, index);
+  if (move.action === 'draw') return drawOneCard(state, index);
+  return playCard(state, index, move.cardId, move.chosenColor, {
+    secondCardId: move.secondCardId,
+    targetPlayerId: move.targetPlayerId,
+  });
+}
+
+/** The most conservative legal step from any reachable position. */
+function safestMove(state: GameState, index: number): GameState {
+  if (state.pendingDraw > 0) return drawRequiredCards(state, index);
+  if (state.drawnThisTurn) return passTurn(state, index);
+  try {
+    return drawOneCard(state, index);
+  } catch {
+    return passTurn(state, index);
+  }
+}
+
 /** Execute one recommendation, publishing draws before any follow-up play. */
 export function playBotStep(game: GameState): GameState {
   if (game.winnerId) return game;
@@ -330,24 +453,36 @@ export function playBotStep(game: GameState): GameState {
     return chooseRouletteColor(
       game,
       index,
-      getBotPreferredColor(game.players[index].hand),
+      getBotPreferredColor(game.players[index].hand, game.flipSide),
     );
+  if (canChallengeWild4(game, index) && botChallenges(game, index))
+    return challengeWild4(game, index);
+  // A knocked-out seat can never be caught out; accusing one throws.
   const target = game.players.findIndex(
     (player, seat) =>
-      seat !== index && player.hand.length === 1 && !player.saidUno,
+      seat !== index &&
+      !player.eliminated &&
+      !(
+        isTeamGame(game) &&
+        areTeammates(game.players, game.players[index].id, player.id)
+      ) &&
+      player.hand.length === 1 &&
+      !player.saidUno,
   );
   const state = target < 0 ? game : callOutUno(game, index, target);
   if (state.winnerId) return state;
-  const move = getBotMove(state, index);
   let next: GameState;
-  if (move.action === 'drawRequired') next = drawRequiredCards(state, index);
-  else if (move.action === 'pass') next = passTurn(state, index);
-  else if (move.action === 'draw') next = drawOneCard(state, index);
-  else
-    next = playCard(state, index, move.cardId, move.chosenColor, {
-      secondCardId: move.secondCardId,
-      targetPlayerId: move.targetPlayerId,
-    });
+  try {
+    next = applyMove(state, index, getBotMove(state, index));
+  } catch (error) {
+    // A rejected recommendation must never freeze the table.
+    if (process.env.NODE_ENV !== 'production')
+      console.error(
+        '[bot] move rejected; playing the safest legal move',
+        error,
+      );
+    next = safestMove(state, index);
+  }
 
   if (
     !next.winnerId &&

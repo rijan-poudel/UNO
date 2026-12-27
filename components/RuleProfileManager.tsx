@@ -17,7 +17,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { GameRules } from "../types/rules";
+import { defaultRules, type GameRules } from "../types/rules";
 import {
   ORIGINAL_MODES,
   matchesPreset,
@@ -62,13 +62,20 @@ function profileTitle(profile: RuleProfile): string {
 function ProfileMark({ profile }: { profile: RuleProfile }) {
   const card: Card = {
     id: `profile-${profile.id}`,
-    color: profile.rules.gameMode === "classic" ? "red" : "wild",
+    color:
+      profile.rules.gameMode === "classic"
+        ? "red"
+        : profile.rules.gameMode === "flip"
+          ? "teal"
+          : "wild",
     value:
       profile.rules.gameMode === "classic"
         ? "7"
         : profile.rules.gameMode === "no_mercy"
           ? "wildDraw10"
-          : "wild",
+          : profile.rules.gameMode === "flip"
+            ? "flip"
+            : "wild",
   };
   return (
     <span className="rule-profile-mark" aria-hidden="true">
@@ -123,6 +130,9 @@ export default function RuleProfileManager({
       const result = await onChange({
         ...profile.rules,
         botDifficulty: rules.botDifficulty ?? "standard",
+        // The match format belongs to the table, not the edition being picked.
+        scoring: rules.scoring ?? "wins",
+        pointsTarget: rules.pointsTarget ?? defaultRules.pointsTarget,
       });
       if (result === false) {
         setActiveProfileId(previousId);
@@ -350,7 +360,9 @@ export default function RuleProfileManager({
                     ? "Match colors & numbers"
                     : profile.id === "no_mercy"
                       ? "Stacking · swaps · knockouts"
-                      : "Every card is wild"
+                      : profile.id === "flip"
+                        ? "Light & Dark double-sided deck"
+                        : "Every card is wild"
                   : `${ORIGINAL_MODES.find((m) => m.id === profile.rules.gameMode)?.shortLabel} · custom`}
               </small>
             </span>

@@ -77,6 +77,7 @@ export interface SocialSnapshot {
 export type MultiplayerAction =
   | { type: "resumeControl" }
   | { type: "chooseRouletteColor"; color: CardColor }
+  | { type: "challengeWild4" }
   | { type: "prepareWild"; cardId: string }
   | { type: "cancelWildChoice" }
   | {

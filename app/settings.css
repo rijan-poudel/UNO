@@ -1124,6 +1124,10 @@ html[data-reduced-motion="true"] *::after {
 .settings-modal .preference-row .setting-select {
   width: 132px;
 }
+/* "Most rounds won" and "Points to 2,000" must read in full. */
+.settings-modal .preference-row .setting-select:has(> .match-format-select) {
+  width: 190px;
+}
 .settings-modal .volume-row {
   display: grid;
   gap: 10px;

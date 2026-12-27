@@ -24,12 +24,19 @@ import type { GameState } from "../../types/game";
 interface Props {
   savedGame?: GameState | null;
   onResume?: () => void;
+  /** An online table dropped recently enough that its seat can still be retaken. */
+  savedRoom?: { roomId: string } | null;
+  onRejoinRoom?: () => void;
   rules: Partial<GameRules>;
   controls: ReactNode;
   onQuickPlay: () => void;
   onJoin: () => void;
   onCreateRoom: () => void;
   onRulesChange?: (rules: Partial<GameRules>) => void;
+}
+/** "1 card" or "2 cards": the resume line quotes a live hand. */
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 const CLASSIC_TITLE_CARDS: Card[] = [
   { id: "title-blue", color: "blue", value: "5" },
@@ -48,6 +55,12 @@ const ALL_WILD_TITLE_CARDS: Card[] = [
   { id: "wild-skip", color: "wild", value: "skip" },
   { id: "wild-swap", color: "wild", value: "wildForcedSwap" },
   { id: "wild-target", color: "wild", value: "wildTargetDraw2" },
+];
+const FLIP_TITLE_CARDS: Card[] = [
+  { id: "flip-light", color: "green", value: "flip" },
+  { id: "flip-d1", color: "blue", value: "draw1" },
+  { id: "flip-dark", color: "pink", value: "draw5" },
+  { id: "flip-wdc", color: "wild", value: "wildDrawColor" },
 ];
 
 export default function HomeScreen(props: Props) {
@@ -69,7 +82,9 @@ export default function HomeScreen(props: Props) {
       ? NO_MERCY_TITLE_CARDS
       : currentMode === "all_wild"
         ? ALL_WILD_TITLE_CARDS
-        : CLASSIC_TITLE_CARDS;
+        : currentMode === "flip"
+          ? FLIP_TITLE_CARDS
+          : CLASSIC_TITLE_CARDS;
 
   return (
     <div
@@ -95,6 +110,22 @@ export default function HomeScreen(props: Props) {
           </div>
         </div>
         <section className="launch-play" aria-label="Choose how to play">
+          {props.savedRoom && props.onRejoinRoom && (
+            <button className="launch-resume" onClick={props.onRejoinRoom}>
+              <span className="launch-resume-card" aria-hidden="true">
+                <UnoCard
+                  card={{ id: "rejoin", color: "wild", value: "wild" }}
+                  faceDown
+                  sizeMultiplier={0.32}
+                />
+              </span>
+              <span>
+                <strong>Rejoin your table</strong>
+                <small>Room {props.savedRoom.roomId}</small>
+              </span>
+              <ArrowRight size={20} aria-hidden="true" />
+            </button>
+          )}
           {props.savedGame && (
             <button className="launch-resume" onClick={props.onResume}>
               <span className="launch-resume-card" aria-hidden="true">
@@ -110,11 +141,12 @@ export default function HomeScreen(props: Props) {
               <span>
                 <strong>Resume your round</strong>
                 <small>
-                  {
+                  {counted(
                     props.savedGame.players.find((player) => !player.isBot)
-                      ?.hand.length
-                  }{" "}
-                  cards in hand · {props.savedGame.players.length} players
+                      ?.hand.length ?? 0,
+                    "card",
+                  )}{" "}
+                  in hand · {counted(props.savedGame.players.length, "player")}
                 </small>
               </span>
               <ArrowRight size={20} aria-hidden="true" />
@@ -150,7 +182,9 @@ export default function HomeScreen(props: Props) {
                       ? "Classic UNO"
                       : item.id === "no_mercy"
                         ? "No Mercy"
-                        : "All Wild"
+                        : item.id === "flip"
+                          ? "UNO Flip"
+                          : "All Wild"
                     : item.name}
                 </button>
               );

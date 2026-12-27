@@ -3,9 +3,11 @@ import {
   defaultRules,
   NO_MERCY_RULES,
   ALL_WILD_RULES,
+  FLIP_RULES,
   type GameRules,
 } from '../types/rules';
 import { MIN_SUPPORTED_MAX_PLAYERS } from './gameLimits';
+import { MAX_POINTS_TARGET, MIN_POINTS_TARGET } from './cardPoints';
 
 export function validateGameRules(input: unknown = {}): GameRules {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -17,14 +19,23 @@ export function validateGameRules(input: unknown = {}): GameRules {
       ? NO_MERCY_RULES
       : values.gameMode === 'all_wild'
         ? ALL_WILD_RULES
-        : defaultRules),
+        : values.gameMode === 'flip'
+          ? FLIP_RULES
+          : defaultRules),
   };
   for (const key of Object.keys(defaultRules) as Array<keyof GameRules>) {
     const value = values[key];
     if (value === undefined) continue;
     if (key === 'gameMode') {
-      if (value !== 'classic' && value !== 'no_mercy' && value !== 'all_wild') {
-        throw new Error('Game mode must be Classic, No Mercy, or All Wild.');
+      if (
+        value !== 'classic' &&
+        value !== 'no_mercy' &&
+        value !== 'all_wild' &&
+        value !== 'flip'
+      ) {
+        throw new Error(
+          'Game mode must be Classic, No Mercy, All Wild, or Flip.',
+        );
       }
       result.gameMode = value;
     } else if (key === 'botDifficulty') {
@@ -76,6 +87,23 @@ export function validateGameRules(input: unknown = {}): GameRules {
         );
       }
       result.eliminationHandLimit = value;
+    } else if (key === 'scoring') {
+      if (value !== 'wins' && value !== 'points') {
+        throw new Error('Scoring must be round wins or a points match.');
+      }
+      result.scoring = value;
+    } else if (key === 'pointsTarget') {
+      if (
+        typeof value !== 'number' ||
+        !Number.isSafeInteger(value) ||
+        value < MIN_POINTS_TARGET ||
+        value > MAX_POINTS_TARGET
+      ) {
+        throw new Error(
+          `A points match must play to between ${MIN_POINTS_TARGET} and ${MAX_POINTS_TARGET.toLocaleString('en-US')} points.`,
+        );
+      }
+      result.pointsTarget = value;
     } else {
       if (typeof value !== 'boolean')
         throw new Error(`Rule ${key} must be true or false.`);
@@ -84,6 +112,8 @@ export function validateGameRules(input: unknown = {}): GameRules {
   }
   if (result.gameMode === 'no_mercy')
     result.maxPlayers = Math.min(result.maxPlayers, 6);
+  // All Wild has no colors to bluff about; keep the rule from naming a custom game.
+  if (result.gameMode === 'all_wild') result.challengeWild4 = false;
   if (result.gameMode === 'all_wild' && !result.canFinishWithActionCard) {
     throw new Error(
       'All Wild needs action-card finishes because its deck has no numbers.',

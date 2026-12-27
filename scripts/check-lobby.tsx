@@ -303,6 +303,33 @@ assert.equal(
   0,
   'House-rule controls stay unmounted until editing a custom copy',
 );
+// The match format is a table setting: one select beside bot challenge.
+assert.match(rulesPanel, /aria-label="How the table is won"/);
+assert.match(
+  rulesPanel,
+  /<option[^>]*selected[^>]*>Most rounds won</,
+  'Round wins stay the default format',
+);
+assert.match(rulesPanel, />Points to 500</);
+assert.doesNotMatch(
+  rulesPanel,
+  />Points to 1,000</,
+  'Classic offers short races, not marathon targets',
+);
+const pointsPanel = renderToStaticMarkup(
+  <SettingsModal
+    {...settingsProps}
+    rules={{
+      ...defaultRules,
+      gameMode: 'no_mercy',
+      scoring: 'points',
+      pointsTarget: 1000,
+    }}
+  />,
+);
+assert.match(pointsPanel, /<option[^>]*selected[^>]*>Points to 1,000</);
+assert.match(pointsPanel, />Points to 2,000</);
+assert.doesNotMatch(pointsPanel, />Points to 100</);
 const profile = renderToStaticMarkup(
   <SettingsModal {...settingsProps} initialTab="profile" />,
 );

@@ -31,7 +31,7 @@ import { getQuickEmoteMeta, QUICK_EMOTES } from "../lib/emotes";
 import ReactionEmblem from "./ReactionEmblem";
 import type { useUnoGame } from "../hooks/useUnoGame";
 import type { useUnoOnlineGame } from "../hooks/useUnoOnlineGame";
-import type { Card } from "../types/card";
+import { getSideColors, type Card } from "../types/card";
 import {
   canDeclareUno,
   getCardPlayChoices,
@@ -45,6 +45,12 @@ import { getHandSort, saveHandSort, sortHand } from "../lib/handSorting";
 import { getHandOverlap, getHandCropMargin } from "../lib/handLayout";
 import CardPlayDialog from "./CardPlayDialog";
 import { getTableMood } from "../lib/rulePresets";
+import {
+  areTeammates,
+  getPlayerTeam,
+  getTeamLabel,
+  isTeamGame,
+} from "../lib/teams";
 import TurnCue from "./TurnCue";
 import ActivityFeed from "./ActivityFeed";
 import { getPlayerExpression } from "../lib/playerExpression";
@@ -99,12 +105,16 @@ function revealHandCard(scroller: HTMLElement, card: HTMLElement) {
 const VALUES: Record<string, string> = {
   skip: "Skip",
   reverse: "Reverse",
+  draw1: "+1",
   draw2: "+2",
   draw4: "+4",
+  draw5: "+5",
+  flip: "Flip",
   skipEveryone: "Skip everyone",
   wildReverseDraw4: "Wild reverse +4",
   wildDraw6: "Wild +6",
   wildDraw10: "Wild +10",
+  wildDrawColor: "Wild draw color",
   wildColorRoulette: "Color roulette",
   wildSkip2: "Skip two",
   wildTargetDraw2: "Targeted +2",
@@ -135,6 +145,8 @@ export default function GameBoard({
     pendingWild,
     drawnThisTurn,
     canPass,
+    canChallenge,
+    isAway,
   } = api;
   const phonePortrait = usePhonePortrait();
   const root = useRef<HTMLDivElement>(null);
@@ -148,6 +160,43 @@ export default function GameBoard({
   const [help, setHelp] = useState(false);
   const [history, setHistory] = useState(false);
   const [seenLogHead, setSeenLogHead] = useState<string | null>(null);
+  const [tableFlipping, setTableFlipping] = useState(false);
+  const [unoFlash, setUnoFlash] = useState(false);
+  const lastFlipSide = useRef(game?.flipSide);
+  const lastUnoKey = useRef<string | null>(null);
+  useEffect(() => {
+    const action = game?.lastAction;
+    if (
+      !action ||
+      !(
+        action.type === "declareUno" ||
+        (action.type === "play" && action.declaredUno)
+      )
+    )
+      return;
+    const key = `${game?.turnCount}:${action.type}:${action.playerId}`;
+    if (lastUnoKey.current === key) return;
+    lastUnoKey.current = key;
+    const start = setTimeout(() => setUnoFlash(true), 0);
+    const stop = setTimeout(() => setUnoFlash(false), 620);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(stop);
+    };
+  }, [game?.lastAction, game?.turnCount]);
+  useEffect(() => {
+    const side = game?.flipSide;
+    if (side && lastFlipSide.current && side !== lastFlipSide.current) {
+      const start = setTimeout(() => setTableFlipping(true), 0);
+      const stop = setTimeout(() => setTableFlipping(false), 680);
+      lastFlipSide.current = side;
+      return () => {
+        clearTimeout(start);
+        clearTimeout(stop);
+      };
+    }
+    lastFlipSide.current = side;
+  }, [game?.flipSide]);
   const tableDialogOpen = help || exit;
   useEffect(() => {
     if (!tableDialogOpen) return;
@@ -456,6 +505,10 @@ export default function GameBoard({
         event.preventDefault();
         act(api.pass);
       }
+      if (event.key.toLowerCase() === "c" && isLocalTurn && canChallenge) {
+        event.preventDefault();
+        act(api.challengeWild4);
+      }
       if (event.key.toLowerCase() === "u" && canSayUno) {
         event.preventDefault();
         primeTableAudioFromUserGesture();
@@ -467,6 +520,7 @@ export default function GameBoard({
   }, [
     act,
     api,
+    canChallenge,
     canPass,
     canSayUno,
     drawnThisTurn,
@@ -526,7 +580,37 @@ export default function GameBoard({
     !!winner ||
     pendingAction ||
     !!(online && !online.connected);
-  const mustDraw = isLocalTurn && !drawDisabled && playable.length === 0;
+  const mustDraw =
+    isLocalTurn && !drawDisabled && playable.length === 0 && !canChallenge;
+  const challengeOffender = game.pendingChallenge
+    ? game.players.find(
+        (entry) => entry.id === game.pendingChallenge?.offenderId,
+      )
+    : undefined;
+  const teamed = isTeamGame(game);
+  const winningTeam =
+    winner && teamed ? getPlayerTeam(game.players, winner.id) : null;
+  const localWon =
+    !!winner &&
+    (winner.id === localPlayer.id ||
+      (teamed && areTeammates(game.players, winner.id, localPlayer.id)));
+  const winnerModalTitle = winner
+    ? game.tableScore?.matchWinnerId
+      ? localWon
+        ? teamed
+          ? "Your team wins the match."
+          : "You win the match."
+        : winningTeam
+          ? `${getTeamLabel(winningTeam)} wins the match.`
+          : `${winner.name} wins the match.`
+      : localWon
+        ? teamed
+          ? "Your team wins."
+          : "You win."
+        : winningTeam
+          ? `${getTeamLabel(winningTeam)} wins.`
+          : `${winner.name} wins.`
+    : "";
   const activeColor =
     game.activeColor && game.activeColor !== "wild" ? game.activeColor : "red";
   const turnTitle = winner
@@ -534,15 +618,17 @@ export default function GameBoard({
     : pendingWild
       ? "Pick your next color"
       : isLocalTurn
-        ? game.pendingDraw
-          ? `Draw ${game.pendingDraw}${playable.length ? " or stack" : " cards"}`
-          : drawnThisTurn
-            ? playable.length
-              ? "Play a card or pass"
-              : "No match this time"
-            : playable.length
-              ? "Your move."
-              : "No match? Take a card."
+        ? canChallenge
+          ? `Challenge ${challengeOffender?.name ?? "opponent"}’s +4 or draw ${game.pendingDraw}`
+          : game.pendingDraw
+            ? `Draw ${game.pendingDraw}${playable.length ? " or stack" : " cards"}`
+            : drawnThisTurn
+              ? playable.length
+                ? "Play a card or pass"
+                : "No match this time"
+              : playable.length
+                ? "Your move."
+                : "No match? Take a card."
         : `${currentPlayer.name}’s turn`;
   const commitCard = (card: Card, options: PlayOptions = {}) => {
     if (
@@ -619,7 +705,10 @@ export default function GameBoard({
       : (blockedReason ?? "");
   return (
     <div
-      className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""}`}
+      className={`game-page centered-board mood-${getTableMood(game.rules)} seats-${game.players.length} ${phonePortrait ? "needs-landscape" : ""} ${isLocalTurn ? "local-turn" : ""} ${tableFlipping ? "table-flipping" : ""} ${unoFlash ? "table-uno-flash" : ""}`}
+      data-flip-side={
+        game.rules.gameMode === "flip" ? (game.flipSide ?? "light") : undefined
+      }
       ref={root}
       onPointerDownCapture={(event) => {
         if (
@@ -804,6 +893,18 @@ export default function GameBoard({
           <span>Reconnecting to your table… Your seat is saved.</span>
         </div>
       )}
+      {isAway && !winner && (
+        <div className="away-banner" role="status" aria-live="polite">
+          <span>You’re away · a bot is playing your hand</span>
+          <button
+            type="button"
+            className="away-resume-btn"
+            onClick={() => api.resumeControl()}
+          >
+            I’m back
+          </button>
+        </div>
+      )}
       {online?.error && (
         <div className="game-error" role="alert">
           <span className="game-error-badge" aria-hidden="true">
@@ -858,6 +959,10 @@ export default function GameBoard({
               active={game.currentPlayerIndex === index}
               expression={getPlayerExpression(game, player.id)}
               position={positions[i]}
+              isTeammate={
+                isTeamGame(game) &&
+                areTeammates(game.players, localPlayer.id, player.id)
+              }
               offline={
                 !player.isBot &&
                 online?.room?.players.find((p) => p.playerId === player.id)
@@ -889,9 +994,11 @@ export default function GameBoard({
                 className={`draw-pile ${game.pendingDraw ? "penalty-deck" : ""} ${!drawDisabled ? "turn-hint" : ""} ${mustDraw ? "must-draw" : ""}`}
                 disabled={drawDisabled}
                 aria-label={
-                  game.pendingDraw
-                    ? `Draw ${game.pendingDraw} penalty cards`
-                    : "Draw a card"
+                  canChallenge
+                    ? `Accept ${game.pendingDraw} penalty cards without challenging`
+                    : game.pendingDraw
+                      ? `Draw ${game.pendingDraw} penalty cards`
+                      : "Draw a card"
                 }
                 aria-keyshortcuts="D"
                 onClick={() => act(api.drawCard)}
@@ -1012,7 +1119,7 @@ export default function GameBoard({
           />
         </section>
         <section
-          className={`hand-section ${isLocalTurn ? "your-turn" : ""} ${canPass || canPlaySelected ? "has-hand-actions" : ""}`}
+          className={`hand-section ${isLocalTurn ? "your-turn" : ""} ${canPass || canChallenge || canPlaySelected ? "has-hand-actions" : ""}`}
           aria-label={`Your hand, ${cards.length} ${cards.length === 1 ? "card" : "cards"}`}
           data-seat={localPlayer.id}
           style={{ "--hand-crop-margin": `${handFit.crop}px` } as CSSProperties}
@@ -1047,6 +1154,34 @@ export default function GameBoard({
                     <span className="uno-called" role="status">
                       <Check size={13} /> UNO called
                     </span>
+                  )}
+                  {isLocalTurn && canChallenge && (
+                    <>
+                      <button
+                        type="button"
+                        className="button challenge-button"
+                        disabled={
+                          pendingAction || !!(online && !online.connected)
+                        }
+                        aria-keyshortcuts="C"
+                        aria-label={`Challenge ${challengeOffender?.name ?? "opponent"}’s Wild Draw Four`}
+                        onClick={() => act(api.challengeWild4)}
+                      >
+                        <AlertCircle size={15} aria-hidden="true" />
+                        Challenge!
+                      </button>
+                      <button
+                        type="button"
+                        className="button pass-button secondary"
+                        disabled={
+                          pendingAction || !!(online && !online.connected)
+                        }
+                        aria-keyshortcuts="D"
+                        onClick={() => act(api.drawCard)}
+                      >
+                        Accept +{game.pendingDraw}
+                      </button>
+                    </>
                   )}
                   {isLocalTurn &&
                     (canPass ? (
@@ -1288,6 +1423,7 @@ export default function GameBoard({
         <ColorPicker
           playerName={localPlayer.name}
           hand={cards.filter((card) => card.id !== pendingWild.id)}
+          colors={getSideColors(game.flipSide)}
           onSelect={(color) => act(() => api.confirmWildColor(color))}
           roulette={!!game.pendingRoulette}
           onCancel={
@@ -1339,16 +1475,14 @@ export default function GameBoard({
       )}
       {winner && !exit && (
         <Modal
-          title={
-            winner.id === localPlayer.id ? "You win." : `${winner.name} wins.`
-          }
+          title={winnerModalTitle}
           className={
             game.tableScore?.completedRounds
               ? "winner-modal has-table-score"
               : "winner-modal"
           }
         >
-          {winner.id === localPlayer.id && <VictoryBurst />}
+          {localWon && <VictoryBurst />}
           <div
             className="round-details"
             role="region"
@@ -1393,7 +1527,9 @@ export default function GameBoard({
                   ? "Dealing cards…"
                   : online && (online.room?.players.length ?? 0) < 2
                     ? "Waiting for a player"
-                    : "One more round"}
+                    : game.tableScore?.matchWinnerId
+                      ? "New match"
+                      : "One more round"}
                 <ArrowRight size={18} />
               </button>
             ) : (

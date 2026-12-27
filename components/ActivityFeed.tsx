@@ -43,6 +43,7 @@ export default function ActivityFeed({
   }, [open, onClose]);
 
   const completedRounds = game.tableScore?.completedRounds ?? 0;
+  const tableScore = completedRounds > 0 ? game.tableScore : undefined;
 
   return (
     <div className="activity-corner" ref={wrapRef}>
@@ -66,18 +67,21 @@ export default function ActivityFeed({
           role="region"
           aria-label="Table activity"
         >
-          {completedRounds > 0 && game.tableScore && (
+          {tableScore && (
             <div className="activity-score-strip">
               {game.players.map((p, idx) => {
                 const c = getPlayerColor(idx);
-                const wins = game.tableScore?.wins[p.id] ?? 0;
+                // A points match is led on points; round wins stay in the summary.
+                const score = tableScore.points
+                  ? (tableScore.points[p.id] ?? 0)
+                  : (tableScore.wins[p.id] ?? 0);
                 return (
                   <span
                     key={p.id}
                     className="activity-score-inline"
                     style={{ color: c.bg }}
                   >
-                    {p.name} <b>{wins}</b>
+                    {p.name} <b>{score}</b>
                   </span>
                 );
               })}

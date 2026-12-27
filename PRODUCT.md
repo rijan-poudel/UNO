@@ -1,5 +1,18 @@
 # Product
 
+## December 27 — Challenge, UNO Flip, 2v2 Teams, and feel pack
+
+Following the official points match, four more additions landed on the branch:
+
+- **Wild Draw Four challenge** (`challengeWild4`): optional rule in custom profiles that lets players bluff a Wild Draw Four while holding the active color. The next player sees Challenge / Accept controls (and a provisional-win warning when it was the offender's last card): caught draws 4, wrong challenge draws 6, and the challenger loses their turn either way. Auto-draw never fires while a challenge is open.
+- **UNO Flip** (`gameMode: "flip"`): a fourth original edition with a 112-card double-sided deck (Light: red/yellow/green/blue with Draw One and Flip; Dark: pink/teal/orange/purple with Draw Five, Skip Everyone, and Wild Draw Color), Mattel Flip scoring, private back-face stripping online, a Light/Dark arena mood shift, and a staggered 3D table-flip animation on stable card IDs.
+- **2v2 Teams** (`teamMode`): table format beside Match that pairs alternating seats across even tables (4 or 6 players). Partners share round wins and team point totals (excluding teammate leftover hands), display Partner seat badges, and bots avoid targeting, challenging, or calling out their own teammate.
+- **Feel pack & between-round joins**: subtle reduced-motion-safe haptics, an explicit "You’re away · a bot is playing your hand" banner with one-tap resume, a brief UNO declaration flash, and allowing newcomers to join online rooms cleanly between rounds.
+
+## December 27 — Official points match
+
+The owner opens the game to anything that makes it the best free UNO, including new ways to play. Tables can now play the official points match instead of a plain win tally: a Match setting beside Bot challenge offers Most rounds won or Points to a target, and each round's winner banks Mattel's card values for every other hand (numbers at face value, coloured actions 20, Wilds 50, Wild Shuffle Hands 40; All Wild scores plain Wilds at 20; No Mercy adds 250 per knockout). First to the target wins the match and the next deal starts a new one. Targets follow the edition, because a No Mercy or All Wild round pays hundreds of points where a Classic round pays tens. The format is a table setting: it keeps the edition's name, survives switching editions, travels with online rooms, and is never stored as a house rule. A deadlocked table now counts as a completed round for its lightest hand. This supersedes the earlier stance that the game does not claim official scoring; the bluff/challenge stance is unchanged until that play exists.
+
 ## October 31 — Quiet focus and readable turns
 
 The owner rejects large yellow focus rings that crowd opponents and wants the existing central yellow turn/target prompt preserved. Use thin cream keyboard focus, a contained target-selection accent, a readable current-turn cue and a persistent last-action receipt instead of large covering flashes. Slow bot and card movement enough to follow without blocking manual actions. Replace the complete circle and floating arrowheads with restrained curved ribbons on a tilted plane beneath the piles; depth and real card occlusion should explain direction. Preserve Swiss Minimal faces and responsive hand geometry.
@@ -102,7 +115,7 @@ Local games have one human and up to five bots. Online games use a Socket.IO ser
 - Preserve configurable rules, wild color selection, draw stacking, UNO declarations and call-outs, invitations, bot seats, and rematches.
 - Sound must respond to the current action without delaying turns or playing stale events.
 - Small screens need readable cards, accessible controls, and a hand that remains usable with many cards.
-- No test framework is configured; do not install one without asking.
+- Unit tests run on Vitest and browser journeys on Playwright; do not add another framework without asking.
 
 ## Long-term Direction
 

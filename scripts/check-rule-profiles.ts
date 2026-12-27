@@ -45,7 +45,7 @@ try {
   });
   assert.deepEqual(
     RULE_PRESETS.map((p) => p.id),
-    ['classic', 'no_mercy', 'all_wild'],
+    ['classic', 'no_mercy', 'all_wild', 'flip'],
   );
   assert.equal(
     matchesPreset({ ...defaultRules, startingHandSize: 5 }, defaultRules),

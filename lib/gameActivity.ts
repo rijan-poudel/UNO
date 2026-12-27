@@ -17,6 +17,7 @@ export function describeGameAction(
       let text = `${name(action.playerId)} ${action.declaredUno ? 'called UNO and ' : ''}played ${(action.playedCards ?? [action.card]).map(getCardLabel).join(' and ')}`;
       if (action.discardAllCount)
         text += `, clearing ${action.discardAllCount + 1} cards`;
+      if (action.flipped) text += ' · flipped the table!';
       if (action.shuffledHands) text += ' · shuffled all hands';
       if (action.targetId)
         text +=
@@ -36,6 +37,14 @@ export function describeGameAction(
       return `${name(action.callerId)} caught ${name(action.targetId)} · +${action.penalty} ${action.penalty === 1 ? 'card' : 'cards'}`;
     case 'mercyElimination':
       return `${name(action.playerId)} was knocked out by the Mercy Rule.`;
+    case 'deadlock':
+      return `Nobody could play or draw · ${name(action.playerId)} holds the fewest cards`;
+    case 'challenge':
+      return `${name(action.challengerId)} challenged ${name(action.offenderId)}’s Draw Four · ${
+        action.guilty
+          ? `caught bluffing · ${name(action.offenderId)} draws ${action.penalty}`
+          : `honest play · ${name(action.challengerId)} draws ${action.penalty}`
+      }`;
   }
 }
 
@@ -45,12 +54,21 @@ export type ActivitySegment =
   | {
       kind: 'cardColor';
       text: string;
-      color: 'red' | 'blue' | 'green' | 'yellow' | 'wild';
+      color:
+        | 'red'
+        | 'blue'
+        | 'green'
+        | 'yellow'
+        | 'pink'
+        | 'teal'
+        | 'orange'
+        | 'purple'
+        | 'wild';
     }
   | { kind: 'uno'; text: string };
 
 const COLOR_CARD_PATTERN =
-  /\b(red|blue|green|yellow)\s+(?:Skip everyone|Skip two|Skip|Reverse|Discard all|Draw two|Draw four|\+2|\+4|[0-9])\b|\b(Wild(?:\s+reverse\s+draw\s+four|\s+targeted\s+draw\s+two|\s+forced\s+swap|\s+color\s+roulette|\s+draw\s+(?:four|six|ten)|\s+skip\s+two|\s+reverse\s+\+4|\s+\+[0-9]+)?|Shuffle hands|Skip everyone|Skip|Reverse|Discard all|Draw two|Draw four)\b|\b(red|blue|green|yellow)\b(?=\s+is\s+up)|\b(UNO!|UNO)\b/gi;
+  /\b(red|blue|green|yellow|pink|teal|orange|purple)\s+(?:Skip everyone|Skip two|Skip|Reverse|Discard all|Draw one|Draw two|Draw four|Draw five|Flip|\+1|\+2|\+4|\+5|[0-9])\b|\b(Wild(?:\s+reverse\s+draw\s+four|\s+targeted\s+draw\s+two|\s+forced\s+swap|\s+color\s+roulette|\s+draw\s+(?:color|four|six|ten)|\s+skip\s+two|\s+reverse\s+\+4|\s+\+[0-9]+)?|Shuffle hands|Skip everyone|Skip|Reverse|Discard all|Draw one|Draw two|Draw four|Draw five|Flip)\b|\b(red|blue|green|yellow|pink|teal|orange|purple)\b(?=\s+is\s+up)|\b(UNO!|UNO)\b/gi;
 
 function splitColorTokens(chunk: string): ActivitySegment[] {
   const out: ActivitySegment[] = [];
@@ -68,7 +86,11 @@ function splitColorTokens(chunk: string): ActivitySegment[] {
         | 'red'
         | 'blue'
         | 'green'
-        | 'yellow';
+        | 'yellow'
+        | 'pink'
+        | 'teal'
+        | 'orange'
+        | 'purple';
       out.push({ kind: 'cardColor', text: raw, color: colorWord });
     } else {
       out.push({ kind: 'cardColor', text: raw, color: 'wild' });

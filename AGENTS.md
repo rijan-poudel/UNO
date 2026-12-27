@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-UNO multiplayer card game built with Next.js 16.4 (App Router) frontend and Socket.IO real-time multiplayer server. Uses TypeScript in strict mode, React 19, Tailwind CSS 4, native dialog primitives, and lucide-react icons.
+UNO multiplayer card game built with Next.js 16.5 (App Router) frontend and Socket.IO real-time multiplayer server. Uses TypeScript in strict mode, React 19, Tailwind CSS 4, native dialog primitives, and lucide-react icons.
 
 ## Build & Development Commands
 
@@ -14,10 +14,12 @@ npm run dev:socket           # Watch and restart Socket.IO server
 npm run build                # Production build (next build)
 npm run lint                 # Run ESLint
 npm run start:socket         # Start socket server in production
-npm run agent                # Run the agent tool (tsx agent/agent.ts)
+npm run test:unit            # Vitest unit tests (tests/unit)
+npm run test:e2e             # Playwright two-browser online journey (tests/e2e)
+npm run format               # Prettier
 ```
 
-**Verification**: Run `npm run lint`, `npm run check:types`, `npm run check:game`, `npm run check:audio`, and `npm run build`. With the socket server running, run `npm run check:multiplayer`. These checks use Node assertions, with no test framework. Ask the user before installing a test framework.
+**Verification**: Run `npm run lint`, `npm run check:types`, `npm run check:game` (Node assertion scripts under `scripts/`, including the seeded engine fuzz check), `npm run check:audio`, `npm run test:unit`, and `npm run build`. With the socket server running, run `npm run check:multiplayer`; `npm run test:e2e` starts its own servers. Do not add another test framework without asking.
 
 ## Project Structure
 
@@ -27,12 +29,14 @@ components/    # React components (PascalCase .tsx files)
   ui/          # Shared page primitives (PageChrome.tsx)
 hooks/         # Custom React hooks (use*.ts)
 lib/           # Pure game logic, utilities - no React dependencies
-server/        # Socket.IO multiplayer server (socketServer.ts)
+server/        # Socket.IO multiplayer server (socketServer.ts, schemas, stores)
 types/         # TypeScript type definitions and interfaces
-agent/         # AI assistant agent tool (excluded from tsc/eslint)
+scripts/       # Node assertion checks, demos and browser journeys
+tests/         # Vitest unit tests and Playwright e2e specs
+docs/          # Architecture, deployment, audit and case study
 ```
 
-Path alias: `@/*` maps to the project root (e.g., `@/lib/utils`, `@/components/GameBoard`).
+Path alias: `@/*` maps to the project root (e.g., `@/lib/gameRules`, `@/components/GameBoard`).
 
 ## TypeScript & Imports
 
@@ -47,7 +51,7 @@ Path alias: `@/*` maps to the project root (e.g., `@/lib/utils`, `@/components/G
 - **Components**: PascalCase files & exports (`GameBoard.tsx`, `UnoCard.tsx`)
 - **Hooks**: camelCase with `use` prefix (`useUnoGame.ts`, `useAudioManager.ts`)
 - **Types/Interfaces**: PascalCase (`GameState`, `CardColor`, `GameRules`)
-- **Constants**: SCREAMING_SNAKE_CASE (`BOT_ACTION_DELAY_MS`, `MAX_DRAW_UNTIL_PLAYABLE`)
+- **Constants**: SCREAMING_SNAKE_CASE (`BOT_TURN_MS`, `MAX_DRAW_UNTIL_PLAYABLE`)
 - **Functions**: camelCase (`playCard`, `getPlayableCards`, `advanceTurn`)
 
 ## Code Patterns
@@ -111,14 +115,13 @@ Path alias: `@/*` maps to the project root (e.g., `@/lib/utils`, `@/components/G
 
 - Tailwind CSS 4 via PostCSS (`postcss.config.mjs`)
 - Theme colors as CSS custom properties (`--ui-bg`, `--ui-text`, `--ui-accent-red`, etc.)
-- `cn()` utility from `lib/utils.ts` for conditional class merging (clsx + tailwind-merge)
 - Design authority: `DESIGN.md`; product intent: `PRODUCT.md`; boundaries and state flow: `docs/ARCHITECTURE.md`.
-- Theme values live in `app/globals.css`, selected with `data-theme` on the root.
+- Shared tokens live in `app/globals.css`; theme overrides in `app/club.css`, selected with `data-theme` on the root.
 - Keep card faces in `UnoCard`, state-transition motion/audio in `useGamePresentation`, and dialogs in the native `Modal` primitive.
 - Sound never gates turns. Do not queue voice or wait for clip durations.
 - Online bots advance one published snapshot at a time; reconnect callbacks recheck live state.
-- Match the tactile card world: Outfit UI lettering, Space Grotesk card numerals, Swiss Minimal faces by default with Nordic Frost in Settings → Appearance → Card style, and an illustrated lounge with a clear petrol tabletop and a bottom-cropped held hand. Cards live in UnoCard; direct tap/drag interaction lives in HandCard and canonical arena styling in app/arena.css (legacy geometry remains in app/table.css). Legal cards play on first activation; the shared cardGesture release predicate also drives drag readiness. Preserve historical table material assets and their provenance in public/textures; do not restore the rejected poker felt/rail or giant blue orbit background. Keep the room crop clear of central piles and back player names with an opaque surface. Room artwork and exact prompt provenance live in public/artwork; app/arena.css owns responsive cover sizing. Keep routine turn/color status accessible without a visible HUD; sound and room copy live in Menu. Do not add blocking splashes, mixed font systems, or another parallel component library.
-- Presets compose only engine-supported rules in `lib/rulePresets.ts`; do not label No Mercy, Flip or Flex playable until their decks and actions exist.
+- Match the tactile card world: Outfit UI lettering, Space Grotesk card numerals, Swiss Minimal faces, a colorful room-free arena whose mood follows the edition, and a bottom-cropped held hand. Cards live in UnoCard; direct tap/drag interaction lives in HandCard and canonical arena styling in app/arena.css (legacy geometry remains in app/table.css). Legal cards play on first activation; the shared cardGesture release predicate also drives drag readiness. Preserve historical table material assets and their provenance in public/textures; do not restore the rejected poker felt/rail or giant blue orbit background. Artwork and exact prompt provenance live in public/artwork; app/arena.css owns responsive sizing. Keep routine turn/color status accessible without a visible HUD; sound and room copy live in Menu. Do not add blocking splashes, mixed font systems, or another parallel component library.
+- Presets compose only engine-supported rules in `lib/rulePresets.ts`. Classic, No Mercy, All Wild, and Flip are shipped editions; do not label Flex playable until its deck and actions exist.
 - Progress is honest device-local completed-round history (`lib/playerProgress.ts`), with idempotent result recording.
 - Check phone layouts with six seats and a large scrolling hand, keyboard navigation, and reduced motion.
 - Use `npm run format` for formatting. Do not edit managed `.delta/` worktrees as part of this checkout.

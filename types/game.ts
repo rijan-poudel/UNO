@@ -43,20 +43,41 @@ export type LastAction =
       playedCards?: Card[];
       declaredUno?: boolean;
       targetId?: string;
+      /** True when playing a Flip card turned the table Light ↔ Dark. */
+      flipped?: boolean;
     }
   | { type: "draw"; playerId: string; count: number }
   | { type: "pass"; playerId: string }
   | { type: "declareUno"; playerId: string }
   | { type: "callOut"; callerId: string; targetId: string; penalty: number }
-  | { type: "mercyElimination"; playerId: string };
+  | { type: "mercyElimination"; playerId: string }
+  /** Nobody could play or draw; the lightest hand took a deadlocked table. */
+  | { type: "deadlock"; playerId: string }
+  /** A Wild Draw Four was challenged; `guilty` means the offender was bluffing. */
+  | {
+      type: "challenge";
+      challengerId: string;
+      offenderId: string;
+      guilty: boolean;
+      penalty: number;
+    };
 
 // ── Game State ────────────────────────────────────────────────────────────────
 
-/** Completed-round wins for the current crew, not official card points. */
+/**
+ * Completed-round wins for the current crew, plus an optional official points
+ * match. Wins are a tally; points follow Mattel's card values.
+ */
 export interface TableScore {
   completedRounds: number;
   wins: Record<string, number>;
   lastRoundId: string | null;
+  /** Card points won so far; present only while a points match is played. */
+  points?: Record<string, number>;
+  /** Points the last round was worth, keyed by its winner. */
+  lastRoundPoints?: Record<string, number>;
+  /** The player who reached the target; absent until the match is decided. */
+  matchWinnerId?: string;
 }
 
 /**
@@ -78,6 +99,11 @@ export interface GameState {
   turnDeadlineAt?: number | null;
   /** Human seats temporarily driven by bots after missing their deadline. */
   autoPlayPlayerIds?: string[];
+  /**
+   * Fingerprints of recent positions (engine only; never sent or saved).
+   * The same position recurring means no sequence of moves can finish the round.
+   */
+  recentPositions?: string[];
   /** All participants in order. Index positions are stable for the game's life. */
   players: Player[];
 
@@ -91,6 +117,9 @@ export interface GameState {
    */
   direction: 1 | -1;
 
+  /** Active face in UNO Flip: 'light' (standard colors) or 'dark' (pink/teal/orange/purple). */
+  flipSide?: "light" | "dark";
+
   /** Remaining cards available to draw. Top of pile is the last element. */
   drawPile: Card[];
 
@@ -99,6 +128,15 @@ export interface GameState {
 
   /** Color Roulette is chosen by its recipient, after the card is played. */
   pendingRoulette?: { playerId: string };
+  /**
+   * A Wild Draw Four the next player may still challenge. Only the color that
+   * was active before the play is kept; guilt is read from the live hand.
+   */
+  pendingChallenge?: {
+    playerId: string;
+    offenderId: string;
+    color: CardColor;
+  };
 
   /**
    * Cards that have been played. The current top is the last element.
@@ -124,7 +162,7 @@ export interface GameState {
    * Which draw card type created the current pendingDraw, so stacking rules
    * can be checked correctly. Null when pendingDraw === 0.
    */
-  pendingDrawType: "draw2" | "wild4" | null;
+  pendingDrawType: "draw1" | "draw2" | "wild4" | "draw5" | null;
 
   /** Whether the current player has already taken their voluntary draw. */
   drawnThisTurn: boolean;

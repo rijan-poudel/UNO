@@ -15,7 +15,10 @@ export function getPlayerExpression(
     (action.type === 'draw' &&
       action.playerId === playerId &&
       action.count > 1) ||
-    (action.type === 'callOut' && action.targetId === playerId)
+    (action.type === 'callOut' && action.targetId === playerId) ||
+    (action.type === 'challenge' &&
+      action.penalty > 0 &&
+      (action.guilty ? action.offenderId : action.challengerId) === playerId)
   )
     return 'surprised';
   if (

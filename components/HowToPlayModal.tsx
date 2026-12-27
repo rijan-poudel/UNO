@@ -412,6 +412,15 @@ function ClassicHowToPlayModal({
                   Players take turns in a <strong>circle</strong> putting 1 card
                   onto the pile.{" "}
                   <strong>First person to empty their hand wins!</strong>
+                  {rules.scoring === "points" && (
+                    <>
+                      {" "}
+                      Each round’s winner takes the points left in every other
+                      hand. First to{" "}
+                      <strong>{rules.pointsTarget} points</strong> wins the
+                      match.
+                    </>
+                  )}
                 </p>
               </div>
             )}
@@ -1151,6 +1160,44 @@ function ClassicHowToPlayModal({
 export default function HowToPlayModal(props: HowToPlayModalProps) {
   const mode = props.rules?.gameMode ?? "classic";
   if (mode === "classic") return <ClassicHowToPlayModal {...props} />;
+  if (mode === "flip") {
+    return (
+      <Modal
+        open={props.open}
+        title="How to play UNO Flip"
+        onClose={props.onClose}
+        className="settings-modal friend-picker-modal"
+      >
+        <div className="settings-panel">
+          <p>
+            Every card has two sides: the <strong>Light Side</strong> (red,
+            yellow, green, blue) and the tougher <strong>Dark Side</strong>{" "}
+            (pink, teal, orange, purple).
+          </p>
+          <p>
+            Play a <strong>Flip</strong> card to turn every hand and pile over
+            to the opposite side at once. Dark Side specials include{" "}
+            <strong>Draw Five</strong>, <strong>Skip Everyone</strong>, and{" "}
+            <strong>Wild Draw Color</strong> — pick a color and the next player
+            keeps drawing until they hit it.
+          </p>
+          <details className={styles.currentRules}>
+            <summary>
+              {props.inGame
+                ? "Rules at this table"
+                : "Rules for your next round"}
+            </summary>
+            <RulesSummary rules={props.rules ?? {}} includeBots />
+          </details>
+        </div>
+        <div className="modal-footer">
+          <button className="button primary" onClick={props.onClose}>
+            Done
+          </button>
+        </div>
+      </Modal>
+    );
+  }
   const mercy = mode === "no_mercy";
   return (
     <Modal

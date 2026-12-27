@@ -46,6 +46,14 @@ export default function RulesSummary({
         ? "Equal or higher draw cards"
         : stacking || "Off",
     ],
+    ...(active.gameMode !== "all_wild"
+      ? [
+          [
+            "Wild +4 challenge",
+            active.challengeWild4 ? "On (caught: 4 · wrong: 6)" : "Off",
+          ],
+        ]
+      : []),
     [
       "Matching-number pairs",
       !active.allowDoublePlaySameNumber
@@ -93,6 +101,15 @@ export default function RulesSummary({
       "False call-out",
       active.penalizeFalseCallOut ? "Draw two cards" : "No penalty",
     ],
+    [
+      "Winner",
+      active.scoring === "points"
+        ? `Points match to ${active.pointsTarget.toLocaleString("en-US")}`
+        : "Most rounds won",
+    ],
+    ...(active.teamMode
+      ? [["Teams", "Alternating seats (Team A vs Team B, 4 or 6 players)"]]
+      : []),
   ];
   return (
     <>
@@ -112,6 +129,18 @@ export default function RulesSummary({
           {active.mustDeclareUno
             ? "If a pair or Discard All leaves one card, you can combine Call UNO with the play. An empty hand wins automatically."
             : "An empty hand wins automatically, including a legal pair or Discard All."}
+        </p>
+      )}
+      {active.scoring === "points" && (
+        <p className="rules-combined-uno">
+          {active.gameMode === "all_wild"
+            ? "Each Wild left in a hand is worth 20 and every action Wild 50."
+            : active.gameMode === "flip"
+              ? "Numbers score face value, Draw One is 10, Reverse/Skip/Flip/Draw Five are 20, Skip Everyone is 30, Wild is 40, Wild Draw Two is 50, and Wild Draw Color is 60."
+              : active.gameMode === "no_mercy"
+                ? "Numbers score their face value, coloured actions 20, Wilds 50, and each knocked-out player adds 250."
+                : "Numbers score their face value, Skip, Reverse and Draw Two are 20, and Wilds are 50."}{" "}
+          The winner of a round adds up every other hand.
         </p>
       )}
     </>

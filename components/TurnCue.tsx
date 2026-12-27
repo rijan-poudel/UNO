@@ -3,16 +3,20 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { GameState } from "../types/game";
 import { HUMAN_TURN_MS, hasForcedPenalty } from "../lib/turnFlow";
-import { getStackResponseLabel } from "../lib/gameRules";
+import { canChallengeWild4, getStackResponseLabel } from "../lib/gameRules";
 import { getPlayerColor } from "../lib/playerColors";
 
 const VALUE_LABELS: Record<string, string> = {
+  draw1: "+1",
   draw2: "+2",
   draw4: "+4",
+  draw5: "+5",
+  flip: "Flip",
   wild4: "+4",
   wildReverseDraw4: "Reverse +4",
   wildDraw6: "+6",
   wildDraw10: "+10",
+  wildDrawColor: "Draw color",
   wildColorRoulette: "Roulette",
   skip: "Skip",
   skipEveryone: "Skip everyone",
@@ -51,6 +55,18 @@ export default function TurnCue({
     : 1;
   const top = game.discardPile.at(-1);
   const forced = hasForcedPenalty(game);
+  const challenge =
+    local &&
+    !choosing &&
+    connected &&
+    canChallengeWild4(game, game.currentPlayerIndex);
+  const offender = game.pendingChallenge
+    ? game.players.find(
+        (entry) => entry.id === game.pendingChallenge?.offenderId,
+      )
+    : undefined;
+  const offenderName = offender?.name ?? "opponent";
+  const offenderOut = !!offender && offender.hand.length === 0;
   const stack =
     local && !choosing && connected && game.pendingDraw > 0 && !forced
       ? getStackResponseLabel(game)
@@ -61,37 +77,49 @@ export default function TurnCue({
     : choosing
       ? "Choose your next color"
       : !local
-        ? "Get your next card ready"
-        : game.pendingDraw
-          ? forced
-            ? `Taking +${game.pendingDraw} automatically`
-            : `Stack ${stack ?? "a matching draw card"}, or draw ${game.pendingDraw} cards total`
-          : game.drawnThisTurn
-            ? playableCount > 0
-              ? game.rules.gameMode === "no_mercy"
-                ? "Play your drawn card (cannot pass)"
-                : "Play a lifted card or pass"
-              : "No match · Passing automatically"
-            : playableCount === 0
-              ? "No match · Tap the deck to draw"
-              : game.rules.gameMode === "all_wild"
-                ? "Play any one card"
-                : `Match ${game.activeColor}${top?.color !== "wild" && value ? ` or ${value}` : ""}`;
+        ? game.pendingChallenge && game.pendingChallenge.playerId === player.id
+          ? `${player.name} can challenge ${offenderName}’s +4`
+          : "Get your next card ready"
+        : challenge
+          ? offenderOut
+            ? `Accepting lets ${offenderName} win · Wrong challenge draws 6`
+            : `Caught: ${offenderName} draws 4 · Wrong: you draw 6`
+          : game.pendingDraw
+            ? forced
+              ? `Taking +${game.pendingDraw} automatically`
+              : `Stack ${stack ?? "a matching draw card"}, or draw ${game.pendingDraw} cards total`
+            : game.drawnThisTurn
+              ? playableCount > 0
+                ? game.rules.gameMode === "no_mercy"
+                  ? "Play your drawn card (cannot pass)"
+                  : "Play a lifted card or pass"
+                : "No match · Passing automatically"
+              : playableCount === 0
+                ? "No match · Tap the deck to draw"
+                : game.rules.gameMode === "all_wild"
+                  ? "Play any one card"
+                  : game.rules.gameMode === "flip"
+                    ? `${game.flipSide === "dark" ? "Dark side · " : ""}Match ${game.activeColor}${top?.color !== "wild" && value ? ` or ${value}` : ""}`
+                    : `Match ${game.activeColor}${top?.color !== "wild" && value ? ` or ${value}` : ""}`;
   const shortHint = !connected
     ? "Reconnecting…"
     : choosing
       ? "Choose a color"
-      : forced && local
-        ? "Taking the penalty"
-        : local && game.drawnThisTurn
-          ? playableCount === 0
-            ? "Passing…"
-            : game.rules.gameMode === "no_mercy"
-              ? "Play your drawn card"
-              : "Play or pass"
-          : local && playableCount === 0
-            ? "Tap the deck to draw"
-            : "Play a card";
+      : challenge
+        ? offenderOut
+          ? "Accepting lets them win"
+          : "Caught: 4 · Wrong: 6"
+        : forced && local
+          ? "Taking the penalty"
+          : local && game.drawnThisTurn
+            ? playableCount === 0
+              ? "Passing…"
+              : game.rules.gameMode === "no_mercy"
+                ? "Play your drawn card"
+                : "Play or pass"
+            : local && playableCount === 0
+              ? "Tap the deck to draw"
+              : "Play a card";
   return (
     <div
       className={`turn-cue ${local && connected ? "turn-cue-local" : ""} ${local && connected && seconds !== null && seconds <= 5 ? "turn-urgent" : ""}`}
@@ -137,20 +165,26 @@ export default function TurnCue({
             {!connected
               ? "Reconnecting…"
               : (targetAction ??
-                (stack
-                  ? `Stack ${stack}`
-                  : local
-                    ? "Your turn"
-                    : `${player.name}’s turn`))}
+                (challenge
+                  ? offenderOut
+                    ? `Challenge ${offenderName}’s final +4?`
+                    : `Challenge ${offenderName}’s +4?`
+                  : stack
+                    ? `Stack ${stack}`
+                    : local
+                      ? "Your turn"
+                      : `${player.name}’s turn`))}
           </strong>
           <small className={local || !connected ? undefined : "sr-only"}>
             {targetAction
               ? "Choose a player"
-              : stack
-                ? `or draw ${game.pendingDraw} total`
-                : local || !connected
-                  ? shortHint
-                  : hint}
+              : challenge
+                ? shortHint
+                : stack
+                  ? `or draw ${game.pendingDraw} total`
+                  : local || !connected
+                    ? shortHint
+                    : hint}
           </small>
         </span>
       </div>

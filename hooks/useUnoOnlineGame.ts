@@ -31,7 +31,7 @@ import {
 } from '../lib/emotes';
 import { toast } from 'sonner';
 import { getProfileIdForRules } from '../lib/customRuleProfiles';
-import { getPlayableCards } from '../lib/gameRules';
+import { canChallengeWild4, getPlayableCards } from '../lib/gameRules';
 import { describeGameAction } from '../lib/gameActivity';
 import { toPresentationGame } from '../lib/gameView';
 import { getPlayerName, subscribePlayerName } from '../lib/playerNames';
@@ -39,6 +39,8 @@ import { getPlayerAvatar, subscribePlayerAvatar } from '../lib/playerAvatars';
 import { usePlayerActivity } from './usePlayerActivity';
 import {
   ONLINE_UNAVAILABLE_MESSAGE,
+  ROOM_SESSION_AUTO_REJOIN_MS,
+  ROOM_SESSION_MAX_AGE_MS,
   readRoomSession,
   resolveSocketEndpoint,
   type RoomSession,
@@ -161,6 +163,17 @@ export function useUnoOnlineGame() {
   const membershipRevision = useRef(0);
   const pendingOps = useRef<Set<string>>(new Set());
   const retryConnectionRef = useRef<(() => void) | null>(null);
+  const restoreSessionRef = useRef<
+    ((saved: RoomSession) => Promise<string | null>) | null
+  >(null);
+  // A table dropped within the rejoin window waits on Home as an offer.
+  const [savedRoom, setSavedRoom] = useState<RoomSession | null>(() =>
+    readRoomSession(
+      () => window.localStorage.getItem(ACTIVE_ROOM_KEY),
+      undefined,
+      { maxAgeMs: ROOM_SESSION_MAX_AGE_MS },
+    ),
+  );
   const emotesMuted = useSyncExternalStore(
     subscribeEmotesMuted,
     getEmotesMuted,
@@ -337,24 +350,13 @@ export function useUnoOnlineGame() {
 
     runWakeAttempt(0);
 
-    socket.on('connect', () => {
-      stopWakeProbe();
-      setState((prev) => ({
-        ...prev,
-        connected: true,
-        serverStatus: 'ready',
-        wakeAttempt: 0,
-        error: null,
-      }));
-      const saved = readRoomSession(
-        () => sessionStorage.getItem(ACTIVE_ROOM_KEY),
-        roomSession.current,
-      );
-      if (saved) {
-        if (saved.reconnectToken) {
-          reconnectTokenRef.current = saved.reconnectToken;
-        }
-        const revision = ++membershipRevision.current;
+    // A reconnect, a fresh page and Home's explicit rejoin share one path. It
+    // resolves with the reason a rejoin was refused, or null once seated.
+    const restoreSession = (saved: RoomSession): Promise<string | null> => {
+      roomSession.current = saved;
+      reconnectTokenRef.current = saved.reconnectToken;
+      const revision = ++membershipRevision.current;
+      return new Promise<string | null>((resolve) => {
         socket.timeout(6000).emit(
           'room:join',
           {
@@ -382,8 +384,10 @@ export function useUnoOnlineGame() {
                 revision,
                 ack?.ok ? ack.data.room : undefined,
               )
-            )
+            ) {
+              resolve(null);
               return;
+            }
             if (error || !ack?.ok) {
               // A vanished server/room ends this session; don't send actions with stale membership.
               membershipRevision.current++;
@@ -391,8 +395,14 @@ export function useUnoOnlineGame() {
               reconnectTokenRef.current = undefined;
               pendingWildPlay.current = null;
               try {
-                sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+                window.localStorage.removeItem(ACTIVE_ROOM_KEY);
               } catch {}
+              setSavedRoom(null);
+              const message = error
+                ? 'Could not reconnect. Join the room again.'
+                : ack && !ack.ok
+                  ? ack.error
+                  : 'Could not restore your table.';
               setState((prev) => ({
                 ...prev,
                 room: null,
@@ -401,12 +411,9 @@ export function useUnoOnlineGame() {
                 outgoingInvites: [],
                 drawnThisTurn: false,
                 log: [],
-                error: error
-                  ? 'Could not reconnect. Join the room again.'
-                  : ack && !ack.ok
-                    ? ack.error
-                    : 'Could not restore your table.',
+                error: message,
               }));
+              resolve(message);
               return;
             }
             if (ack.data.reconnectToken) {
@@ -433,9 +440,32 @@ export function useUnoOnlineGame() {
                 error: null,
               };
             });
+            resolve(null);
           },
         );
-      }
+      });
+    };
+    restoreSessionRef.current = restoreSession;
+
+    socket.on('connect', () => {
+      stopWakeProbe();
+      setState((prev) => ({
+        ...prev,
+        connected: true,
+        serverStatus: 'ready',
+        wakeAttempt: 0,
+        error: null,
+      }));
+      // A fresh page restores a session by itself only when it just dropped
+      // (closed tab, crash, reload); an older one waits for an explicit rejoin.
+      const saved = readRoomSession(
+        () => window.localStorage.getItem(ACTIVE_ROOM_KEY),
+        roomSession.current,
+        roomSession.current === undefined
+          ? { maxAgeMs: ROOM_SESSION_AUTO_REJOIN_MS }
+          : {},
+      );
+      if (saved) void restoreSession(saved);
     });
 
     socket.on('connect_error', () => {
@@ -503,8 +533,9 @@ export function useUnoOnlineGame() {
       reconnectTokenRef.current = undefined;
       pendingWildPlay.current = null;
       try {
-        sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+        window.localStorage.removeItem(ACTIVE_ROOM_KEY);
       } catch {}
+      setSavedRoom(null);
       setState((prev) => ({
         ...prev,
         room: null,
@@ -674,9 +705,9 @@ export function useUnoOnlineGame() {
         : {}),
     };
     try {
-      sessionStorage.setItem(
+      window.localStorage.setItem(
         ACTIVE_ROOM_KEY,
-        JSON.stringify(roomSession.current),
+        JSON.stringify({ ...roomSession.current, savedAt: Date.now() }),
       );
     } catch {}
   }, [state.room, state.playerId]);
@@ -1299,8 +1330,9 @@ export function useUnoOnlineGame() {
     }
     const roomId = state.room?.roomId;
     try {
-      sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+      window.localStorage.removeItem(ACTIVE_ROOM_KEY);
     } catch {}
+    setSavedRoom(null);
     setState((prev) => ({
       ...prev,
       room: null,
@@ -1319,6 +1351,20 @@ export function useUnoOnlineGame() {
 
   const clearError = useCallback(() => {
     setState((prev) => (prev.error ? { ...prev, error: null } : prev));
+  }, []);
+
+  // Home offers a table dropped within the rejoin window.
+  // Home offers a table dropped within the rejoin window.
+  const rejoinSavedRoom = useCallback((): Promise<string | null> => {
+    const saved = readRoomSession(
+      () => window.localStorage.getItem(ACTIVE_ROOM_KEY),
+      undefined,
+      { maxAgeMs: ROOM_SESSION_MAX_AGE_MS },
+    );
+    const restore = restoreSessionRef.current;
+    setSavedRoom(null);
+    if (!saved || !restore) return Promise.resolve('That table has closed.');
+    return restore(saved);
   }, []);
 
   const sendAction = useCallback(
@@ -1387,7 +1433,7 @@ export function useUnoOnlineGame() {
     !game?.pendingRoulette &&
     (game?.pendingDraw ?? 0) === 0 &&
     playableCardIds.size > 0 &&
-    !(game?.rules.gameMode === 'no_mercy' && game.rules.drawUntilPlayable);
+    !game?.rules.drawUntilPlayable;
   const pendingColorChoice = state.room?.pendingColorChoice ?? null;
   const pendingWild = useMemo(() => {
     if (game?.pendingRoulette?.playerId === state.playerId)
@@ -1505,6 +1551,11 @@ export function useUnoOnlineGame() {
     void sendAction({ type: 'draw' });
   }, [sendAction]);
 
+  const challengeWild4 = useCallback(() => {
+    if (!game || !canChallengeWild4(game, localPlayerIndex)) return;
+    void sendAction({ type: 'challengeWild4' });
+  }, [game, localPlayerIndex, sendAction]);
+
   const pass = useCallback(() => {
     if (
       !isLocalTurn ||
@@ -1587,9 +1638,20 @@ export function useUnoOnlineGame() {
     playableCardIds,
     canPass,
     hasPendingStackOption,
+    canChallenge:
+      !!game && !!localPlayer && !localPlayer.isBot
+        ? canChallengeWild4(game, localPlayerIndex)
+        : false,
+    isAway: !!(
+      game &&
+      localPlayer &&
+      game.autoPlayPlayerIds?.includes(localPlayer.id)
+    ),
     selectCard,
     confirmWildColor,
     cancelWild,
+    challengeWild4,
+    resumeControl,
     drawCard,
     pass,
     sayUno,
@@ -1607,6 +1669,8 @@ export function useUnoOnlineGame() {
     playerId: state.playerId,
     error: state.error,
     clearError,
+    savedRoom,
+    rejoinSavedRoom,
     friendCode,
     social,
     sendFriendRequest,

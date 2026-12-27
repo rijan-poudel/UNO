@@ -1,21 +1,34 @@
 "use client";
 import { useEffect, useRef } from "react";
-import type { Card, CardColor } from "../types/card";
+import { STANDARD_COLORS, type Card, type CardColor } from "../types/card";
 import Modal from "./Modal";
 import { UnoActionSymbol } from "./icons/UnoActionSymbol";
-const COLORS = ["red", "yellow", "green", "blue"] as const;
+
+const SHORTCUTS: Partial<Record<CardColor, string>> = {
+  red: "r",
+  yellow: "y",
+  green: "g",
+  blue: "b",
+  pink: "p",
+  teal: "t",
+  orange: "o",
+  purple: "u",
+};
+
 export default function ColorPicker({
   onSelect,
   onCancel,
   playerName,
   hand = [],
   roulette = false,
+  colors = STANDARD_COLORS,
 }: {
   onSelect: (color: CardColor) => void;
   onCancel?: () => void;
   playerName?: string;
   hand?: Card[];
   roulette?: boolean;
+  colors?: ReadonlyArray<CardColor>;
 }) {
   const choices = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -31,8 +44,9 @@ export default function ColorPicker({
         onKeyDown={(event) => {
           if (event.repeat || event.ctrlKey || event.altKey || event.metaKey)
             return;
-          const color = COLORS.find(
-            (entry) => entry[0] === event.key.toLowerCase(),
+          const color = colors.find(
+            (entry) =>
+              (SHORTCUTS[entry] ?? entry[0]) === event.key.toLowerCase(),
           );
           if (color) {
             event.preventDefault();
@@ -87,8 +101,9 @@ export default function ColorPicker({
             buttons[next]?.focus();
           }}
         >
-          {COLORS.map((color) => {
+          {colors.map((color) => {
             const count = hand.filter((card) => card.color === color).length;
+            const shortcut = (SHORTCUTS[color] ?? color[0]).toUpperCase();
             return (
               <button
                 key={color}
@@ -96,14 +111,14 @@ export default function ColorPicker({
                 className={`color-choice choose-${color}`}
                 onClick={() => onSelect(color)}
                 aria-label={`Choose ${color}, ${count} ${count === 1 ? "card" : "cards"} in your hand`}
-                aria-keyshortcuts={color[0].toUpperCase()}
+                aria-keyshortcuts={shortcut}
               >
                 <span aria-hidden="true" />
                 <span className="color-choice-name">
                   {color}
                   <small>{count} in hand</small>
                 </span>
-                <kbd aria-hidden="true">{color[0].toUpperCase()}</kbd>
+                <kbd aria-hidden="true">{shortcut}</kbd>
               </button>
             );
           })}

@@ -45,10 +45,74 @@ export function getNextPlayerIndex(state: GameState, steps = 1): number {
  * in gameActions.ts.
  */
 export function advanceTurn(state: GameState, steps = 1): GameState {
-  return {
+  return guardRepetition({
     ...state,
     currentPlayerIndex: getNextPlayerIndex(state, steps),
     turnCount: state.turnCount + 1,
     drawnThisTurn: false,
+  });
+}
+
+// ── Repetition guard ─────────────────────────────────────────────────────────
+
+const REMEMBERED_POSITIONS = 96;
+const REPEATED_POSITION_LIMIT = 4;
+
+/** Everything that decides the next move: seat, direction, piles and hands. */
+function positionKey(state: GameState): string {
+  let hash = 2166136261;
+  const feed = (text: string) => {
+    for (let i = 0; i < text.length; i++)
+      hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  };
+  // Faces, not ids: swapping two identical cards is not a different position.
+  const face = (card: { color: string; value: string }) =>
+    `${card.color}:${card.value}`;
+  const top = state.discardPile.at(-1);
+  feed(
+    `${state.currentPlayerIndex}|${state.direction}|${state.pendingDraw}|${state.activeColor}|${state.drawPile.map(face).join(',')}|${top ? face(top) : ''}`,
+  );
+  for (const player of state.players)
+    feed(
+      `|${player.eliminated ? 1 : 0}${player.saidUno ? 1 : 0}:` +
+        player.hand.map(face).sort().join(','),
+    );
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * An identical position seen again means the table has come full circle. Four
+ * visits can only happen when unpaid penalties keep recycling the same wilds,
+ * so the round ends with the lightest hand instead of looping forever.
+ */
+function guardRepetition(state: GameState): GameState {
+  const key = positionKey(state);
+  const recent = state.recentPositions ?? [];
+  if (
+    recent.filter((entry) => entry === key).length + 1 <
+    REPEATED_POSITION_LIMIT
+  )
+    return {
+      ...state,
+      recentPositions: [...recent.slice(-(REMEMBERED_POSITIONS - 1)), key],
+    };
+  const active = state.players
+    .map((player, index) => ({ player, index }))
+    .filter(({ player }) => !player.eliminated);
+  const fewest = Math.min(...active.map(({ player }) => player.hand.length));
+  const taker =
+    active.find(
+      ({ player, index }) =>
+        player.hand.length === fewest && index === state.currentPlayerIndex,
+    ) ?? active.find(({ player }) => player.hand.length === fewest);
+  if (!taker) return state;
+  return {
+    ...state,
+    winnerId: taker.player.id,
+    pendingDraw: 0,
+    pendingDrawType: null,
+    pendingRoulette: undefined,
+    pendingChallenge: undefined,
+    lastAction: { type: 'deadlock', playerId: taker.player.id },
   };
 }

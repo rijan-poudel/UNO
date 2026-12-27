@@ -9,10 +9,10 @@
  * Pass a Partial<GameRules> to initializeGame() to override only what you need.
  */
 export type BotDifficulty = "casual" | "standard" | "tactical";
-export type GameMode = "classic" | "no_mercy" | "all_wild";
+export type GameMode = "classic" | "no_mercy" | "all_wild" | "flip";
 
 export interface GameRules {
-  /** The core game edition: Classic, Show 'Em No Mercy, or All Wild. */
+  /** The core game edition: Classic, Show 'Em No Mercy, All Wild, or Flip. */
   gameMode: GameMode;
   /** Card-selection strategy for bot seats; does not change turn timing. */
   botDifficulty: BotDifficulty;
@@ -39,6 +39,15 @@ export interface GameRules {
    * Only relevant when stackDraw2 is false and this option is independently set.
    */
   allowWild4OnDraw2: boolean;
+
+  // ── Wild Draw Four challenge ─────────────────────────────────────────────
+  /**
+   * If true, a Wild Draw Four may be played while holding the active color as a
+   * bluff. Before responding, the next player may challenge it: a caught bluff
+   * makes the offender draw four, a wrong challenge costs the challenger six.
+   * Either way the challenger loses their turn.
+   */
+  challengeWild4: boolean;
 
   // ── Double-play ──────────────────────────────────────────────────────────
   /**
@@ -124,6 +133,23 @@ export interface GameRules {
 
   /** Maximum cards in hand before instant elimination (Mercy rule). 0 = disabled. */
   eliminationHandLimit: number;
+
+  // ── Scoring ─────────────────────────────────────────────────────────────
+  /**
+   * 'wins' keeps the per-table round tally. 'points' plays an official match:
+   * each round's winner takes the card points left in every other hand, and
+   * the first player to reach pointsTarget wins the match.
+   */
+  scoring: "wins" | "points";
+
+  /** Card points needed to win a points match. */
+  pointsTarget: number;
+
+  /**
+   * If true, even tables of 4 or 6 players play in alternating teams
+   * (seats 0 & 2 vs 1 & 3). Partners share round wins and team points.
+   */
+  teamMode: boolean;
 }
 
 /** Sensible defaults matching standard UNO rules. */
@@ -134,6 +160,7 @@ export const defaultRules: GameRules = {
   stackDraw2: false,
   stackWild4: false,
   allowWild4OnDraw2: false,
+  challengeWild4: false,
   allowDoublePlaySameNumber: false,
   allowDoublePlayExactMatchOnly: false,
   allowJumpIn: false,
@@ -149,6 +176,9 @@ export const defaultRules: GameRules = {
   canFinishWithActionCard: true,
   missedUnoDrawPenalty: 2,
   eliminationHandLimit: 0,
+  scoring: "wins",
+  pointsTarget: 500,
+  teamMode: false,
 };
 
 /** Immutable official Classic UNO rules. */
@@ -176,5 +206,12 @@ export const NO_MERCY_RULES: Readonly<GameRules> = Object.freeze({
 export const ALL_WILD_RULES: Readonly<GameRules> = Object.freeze({
   ...defaultRules,
   gameMode: "all_wild",
+  allowStartingActionCard: false,
+});
+
+/** Immutable official UNO Flip rules (112 double-sided Light / Dark cards). */
+export const FLIP_RULES: Readonly<GameRules> = Object.freeze({
+  ...defaultRules,
+  gameMode: "flip",
   allowStartingActionCard: false,
 });

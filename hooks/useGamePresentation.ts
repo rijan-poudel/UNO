@@ -8,6 +8,7 @@ import {
   stopBoardVoiceover,
 } from "../lib/voiceAnnouncer";
 import { playTableChime, type TableChime } from "../lib/tableChimes";
+import { triggerHaptic } from "../lib/haptics";
 import { recordRound } from "../lib/playerProgress";
 import { getAudioSettings } from "../lib/audioSettings";
 import {
@@ -32,11 +33,15 @@ const ACTION_SOUNDS: Record<string, TableChime> = {
   skipEveryone: "skip",
   wildSkip2: "skip",
   reverse: "reverse",
+  draw1: "draw2",
   draw2: "draw2",
+  draw5: "wild4",
+  flip: "shuffle",
   wildTargetDraw2: "draw2",
   wild4: "wild4",
   wildDraw6: "wild4",
   wildDraw10: "wild4",
+  wildDrawColor: "wild4",
   wildReverseDraw4: "wild4",
   wild: "wild",
   wildColorRoulette: "wild",
@@ -506,15 +511,28 @@ export function useGamePresentation(
         localPlayerId ?? null,
         `${game.turnCount}:${JSON.stringify(action)}`,
       );
-      if (game.winnerId && !before.winnerId)
+      if (game.winnerId && !before.winnerId) {
         playTableChime(game.winnerId === localPlayerId ? "win" : "lose");
-      else if (action.type === "play" && action.declaredUno)
+        if (game.winnerId === localPlayerId) triggerHaptic("win");
+      } else if (action.type === "play" && action.declaredUno) {
         playTableChime("uno");
-      else if (action.type === "play" && top?.id !== oldTop?.id)
-        playTableChime(ACTION_SOUNDS[action.card.value] ?? "cardPlay");
-      else if (action.type === "draw") playTableChime("draw");
-      else if (action.type === "declareUno") playTableChime("uno");
-      else if (action.type === "callOut") playTableChime("callOut");
+        triggerHaptic("uno");
+      } else if (action.type === "play" && top?.id !== oldTop?.id) {
+        const sound = ACTION_SOUNDS[action.card.value];
+        playTableChime(sound ?? "cardPlay");
+        if (action.playerId === localPlayerId || action.flipped)
+          triggerHaptic(sound || action.flipped ? "impact" : "play");
+      } else if (action.type === "draw") {
+        playTableChime("draw");
+        if (action.playerId === localPlayerId && action.count > 1)
+          triggerHaptic("impact");
+      } else if (action.type === "declareUno") {
+        playTableChime("uno");
+        triggerHaptic("uno");
+      } else if (action.type === "callOut" || action.type === "challenge") {
+        playTableChime("callOut");
+        triggerHaptic("uno");
+      }
     }
   }, [game, localPlayerId, root, layoutKey]);
   useEffect(() => {

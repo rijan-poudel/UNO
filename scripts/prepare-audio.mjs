@@ -1,9 +1,9 @@
 // Rebuild compact announcer clips from the original WAV exports.
-// Requires ffmpeg. Original recordings remain in public/audios.
+// Requires ffmpeg. Original recordings live in assets/audio-src (outside public/).
 import { readdirSync, mkdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-const source = 'public/audios';
+const source = 'assets/audio-src';
 const output = 'public/audio/voice';
 mkdirSync(output, { recursive: true });
 let originalBytes = 0;

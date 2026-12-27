@@ -29,6 +29,8 @@ export interface PersistedRoom {
   rules?: Partial<GameRules>;
   profileId?: string;
   lastActivityAt: number;
+  /** Devices the host removed; they cannot rejoin while the table stands. */
+  removedDeviceIds?: string[];
 }
 
 interface SnapshotEnvelope {
@@ -71,6 +73,11 @@ export class RoomSnapshotStore {
         )
         .map((room) => ({
           ...room,
+          removedDeviceIds: Array.isArray(room.removedDeviceIds)
+            ? room.removedDeviceIds.filter(
+                (device) => typeof device === 'string',
+              )
+            : [],
           // After a server restart, all human sockets must reconnect cleanly.
           players: room.players.map((player) => ({
             ...player,

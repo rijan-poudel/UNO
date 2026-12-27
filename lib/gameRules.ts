@@ -5,7 +5,7 @@
 // ============================================================
 
 import type { Card, CardColor } from '../types/card';
-import type { GameState } from '../types/game';
+import type { GameState, Player } from '../types/game';
 import type { GameRules } from '../types/rules';
 import {
   isWildCard,
@@ -14,16 +14,123 @@ import {
   NUMBER_VALUES,
   getCardDrawPenalty,
 } from '../types/card';
-import { RULE_PRESETS, matchesPreset } from './rulePresets';
 
-export function canJumpInPlay(card: Card, state: GameState): boolean {
-  if (!state.rules.allowJumpIn || state.pendingRoulette) return false;
-  if (state.pendingDraw > 0) return false;
+/** A card the deck rules keep out of play, whatever the turn order. */
+function isDisabledDeckCard(card: Card, rules: GameRules): boolean {
+  return (
+    (card.value === 'discardAll' && !rules.allowDiscardAll) ||
+    (card.value === 'shuffle' && !rules.allowShuffleCard)
+  );
+}
 
+/** Finishing on an action card when the table forbids it. */
+function isBlockedFinish(
+  card: Card,
+  state: GameState,
+  player: Player,
+): boolean {
+  return (
+    !state.rules.canFinishWithActionCard &&
+    isActionCard(card) &&
+    (player.hand.length === 1 ||
+      (card.value === 'discardAll' &&
+        player.hand.every((entry) => entry.color === card.color)))
+  );
+}
+
+/**
+ * Classic keeps the official Wild Draw Four restriction: the card is only
+ * legal while holding nothing of the active color. A regular Wild stays legal.
+ * With the challenge rule on, the restriction becomes a promise the next
+ * player may test instead of a block.
+ */
+function isRestrictedWild4(
+  card: Card,
+  state: GameState,
+  player: Player,
+): boolean {
+  return (
+    state.rules.gameMode === 'classic' &&
+    !state.rules.challengeWild4 &&
+    card.value === 'wild4' &&
+    state.activeColor !== null &&
+    player.hand.some((entry) => entry.color === state.activeColor)
+  );
+}
+
+/**
+ * A Wild Draw Four opened on a free turn may be challenged. One played to
+ * stack on a draw is an escape, not a claim about the hand, and All Wild has
+ * no colors to bluff about.
+ */
+export function isChallengeableWild4Play(state: GameState): boolean {
+  return (
+    state.rules.challengeWild4 &&
+    state.rules.gameMode !== 'all_wild' &&
+    state.pendingDraw === 0 &&
+    state.activeColor !== null
+  );
+}
+
+/** Only the player the Draw Four is aimed at may challenge, before responding. */
+export function canChallengeWild4(
+  state: GameState,
+  playerIndex: number,
+): boolean {
+  const player = state.players[playerIndex];
+  return (
+    !!player &&
+    !player.eliminated &&
+    !state.winnerId &&
+    !!state.pendingChallenge &&
+    state.pendingChallenge.playerId === player.id &&
+    state.currentPlayerIndex === playerIndex &&
+    state.pendingDrawType === 'wild4' &&
+    state.pendingDraw > 0
+  );
+}
+
+/** No Mercy stacks any draw card of equal or higher value than the one incoming. */
+function incomingDrawPenalty(state: GameState): number {
   const topDiscard = state.discardPile[state.discardPile.length - 1];
-  if (!topDiscard) return false;
+  return topDiscard
+    ? getCardDrawPenalty(topDiscard.value)
+    : state.pendingDrawType === 'wild4'
+      ? 4
+      : 2;
+}
 
-  return card.color === topDiscard.color && card.value === topDiscard.value;
+/**
+ * Out-of-turn play: an exact match to the top discard while no draw is pending.
+ * `playerIndex` adds the seat's own restrictions, so the hand, the engine and
+ * the server agree on every jump-in.
+ */
+export function canJumpInPlay(
+  card: Card,
+  state: GameState,
+  playerIndex?: number,
+): boolean {
+  const { rules, discardPile } = state;
+  if (
+    !rules.allowJumpIn ||
+    state.pendingRoulette ||
+    state.winnerId ||
+    state.pendingDraw > 0
+  )
+    return false;
+  const topDiscard = discardPile[discardPile.length - 1];
+  if (!topDiscard) return false;
+  if (card.color !== topDiscard.color || card.value !== topDiscard.value)
+    return false;
+  if (isDisabledDeckCard(card, rules)) return false;
+  if (playerIndex === undefined) return true;
+  const player = state.players[playerIndex];
+  if (!player || player.eliminated || playerIndex === state.currentPlayerIndex)
+    return false;
+  return (
+    !isBlockedFinish(card, state, player) &&
+    !isRestrictedWild4(card, state, player)
+  );
 }
 
 // ── Single-card play validation ───────────────────────────────────────────────
@@ -52,36 +159,22 @@ export function canPlayCard(
   const { activeColor, pendingDraw, rules, discardPile } = state;
   const topDiscard = discardPile[discardPile.length - 1];
   if (!topDiscard) return false;
-  if (card.value === 'discardAll' && !rules.allowDiscardAll) return false;
-  if (card.value === 'shuffle' && !rules.allowShuffleCard) return false;
-  // These restrictions apply equally to normal plays, stacks and jump-ins.
-  if (
-    !rules.canFinishWithActionCard &&
-    isActionCard(card) &&
-    (player.hand.length === 1 ||
-      (card.value === 'discardAll' &&
-        player.hand.every((entry) => entry.color === card.color)))
-  )
-    return false;
   if (playerIndex !== state.currentPlayerIndex)
-    return canJumpInPlay(card, state);
+    return canJumpInPlay(card, state, playerIndex);
+  if (isDisabledDeckCard(card, rules)) return false;
+  // These restrictions apply equally to normal plays and stacks.
+  if (isBlockedFinish(card, state, player)) return false;
 
   if (state.drawnThisTurn && card.id !== player.hand.at(-1)?.id) return false;
   if (rules.gameMode === 'all_wild') {
     return pendingDraw > 0 ? isValidStackCard(card, state) : true;
   }
 
-  const classic = rules.gameMode === 'classic';
   if (pendingDraw > 0) {
     return isValidStackCard(card, state);
   }
 
-  if (
-    classic &&
-    card.value === 'wild4' &&
-    player.hand.some((entry) => entry.color === activeColor)
-  )
-    return false;
+  if (isRestrictedWild4(card, state, player)) return false;
   // A regular Wild remains legal even while holding a matching color.
   if (isWildCard(card)) return true;
 
@@ -98,27 +191,28 @@ export function canPlayCard(
  * Whether `card` qualifies as a legal stack response to an incoming pending draw.
  */
 function isValidStackCard(card: Card, state: GameState): boolean {
-  const { rules, pendingDrawType, discardPile } = state;
+  const { rules, pendingDrawType } = state;
   if (!isDrawCard(card)) return false;
   const cardPenalty = getCardDrawPenalty(card.value);
   if (cardPenalty === 0) return false;
 
   if (rules.gameMode === 'no_mercy') {
-    const topDiscard = discardPile[discardPile.length - 1];
-    const incomingDrawPenalty = topDiscard
-      ? getCardDrawPenalty(topDiscard.value)
-      : pendingDrawType === 'wild4'
-        ? 4
-        : 2;
+    const incoming = incomingDrawPenalty(state);
     // In No Mercy, any draw card of equal or higher penalty stacks!
-    if (
-      incomingDrawPenalty === 2 &&
-      cardPenalty >= 4 &&
-      !rules.allowWild4OnDraw2
-    )
+    if (incoming === 2 && cardPenalty >= 4 && !rules.allowWild4OnDraw2)
       return false;
     const enabled = cardPenalty === 2 ? rules.stackDraw2 : rules.stackWild4;
-    return enabled && cardPenalty >= incomingDrawPenalty;
+    return enabled && cardPenalty >= incoming;
+  }
+
+  if (pendingDrawType === 'draw1') {
+    if (rules.stackDraw2 && cardPenalty === 1) return true;
+    return false;
+  }
+
+  if (pendingDrawType === 'draw5') {
+    if (rules.stackDraw2 && cardPenalty === 5) return true;
+    return false;
   }
 
   if (pendingDrawType === 'draw2') {
@@ -323,37 +417,31 @@ export function getCardPlayBlockReason(
     return 'Discard All is off at this table.';
   if (card.value === 'shuffle' && !state.rules.allowShuffleCard)
     return 'Shuffle Hands is off at this table.';
-  if (
-    !state.rules.canFinishWithActionCard &&
-    isActionCard(card) &&
-    (player.hand.length === 1 ||
-      (card.value === 'discardAll' &&
-        player.hand.every((entry) => entry.color === card.color)))
-  ) {
-    return 'Finish with a number card.';
+  if (isBlockedFinish(card, state, player)) return 'Finish with a number card.';
+  if (playerIndex !== state.currentPlayerIndex) {
+    if (!state.rules.allowJumpIn) return 'Jump-ins are off here.';
+    if (state.pendingDraw > 0)
+      return `Jump-in blocked by +${state.pendingDraw}.`;
+    const top = state.discardPile.at(-1);
+    if (card.color !== top?.color || card.value !== top.value)
+      return 'Jump-in needs an exact match.';
+    if (isRestrictedWild4(card, state, player))
+      return 'Play your matching color before a Wild Draw Four.';
+    return undefined;
   }
-  if (playerIndex !== state.currentPlayerIndex)
-    return !state.rules.allowJumpIn
-      ? 'Jump-ins are off here.'
-      : state.pendingDraw > 0
-        ? `Jump-in blocked by +${state.pendingDraw}.`
-        : 'Jump-in needs an exact match.';
   if (state.pendingDraw > 0) {
     const stackingAllowed =
-      state.pendingDrawType === 'draw2'
-        ? state.rules.stackDraw2 || state.rules.allowWild4OnDraw2
-        : state.rules.stackWild4;
+      state.pendingDrawType === 'draw1' || state.pendingDrawType === 'draw5'
+        ? state.rules.stackDraw2
+        : state.pendingDrawType === 'draw2'
+          ? state.rules.stackDraw2 || state.rules.allowWild4OnDraw2
+          : state.rules.stackWild4;
     if (!stackingAllowed) return `Stacking is off. Draw ${state.pendingDraw}.`;
     if (state.rules.gameMode === 'no_mercy') {
-      const topDiscard = state.discardPile[state.discardPile.length - 1];
-      const incomingDrawPenalty = topDiscard
-        ? getCardDrawPenalty(topDiscard.value)
-        : state.pendingDrawType === 'wild4'
-          ? 4
-          : 2;
+      const incoming = incomingDrawPenalty(state);
       const cardPenalty = getCardDrawPenalty(card.value);
-      if (cardPenalty > 0 && cardPenalty < incomingDrawPenalty) {
-        return `In No Mercy, draw cards must be +${incomingDrawPenalty} or higher to stack.`;
+      if (cardPenalty > 0 && cardPenalty < incoming) {
+        return `In No Mercy, draw cards must be +${incoming} or higher to stack.`;
       }
     }
     return getPlayableCards(player.hand, state, playerIndex).length > 0
@@ -362,16 +450,8 @@ export function getCardPlayBlockReason(
   }
   if (state.drawnThisTurn && card.id !== player.hand.at(-1)?.id)
     return 'After drawing, only the card you just drew can be played.';
-  if (
-    state.rules.gameMode === 'classic' ||
-    matchesPreset(state.rules, RULE_PRESETS[0].rules)
-  ) {
-    if (
-      card.value === 'wild4' &&
-      player.hand.some((entry) => entry.color === state.activeColor)
-    )
-      return 'Play your matching color before a Wild Draw Four.';
-  }
+  if (isRestrictedWild4(card, state, player))
+    return 'Play your matching color before a Wild Draw Four.';
   if (
     NUMBER_VALUES.includes(card.value) &&
     player.hand.some(

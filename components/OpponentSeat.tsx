@@ -25,6 +25,7 @@ function OpponentSeat({
   emote,
   onTarget,
   targetAction,
+  isTeammate = false,
 }: {
   player: Player;
   playerIndex?: number;
@@ -38,6 +39,7 @@ function OpponentSeat({
   emote?: { id: string; label: string; emote?: QuickEmoteId };
   onTarget?: () => void;
   targetAction?: string;
+  isTeammate?: boolean;
 }) {
   const selectable = !!onTarget || canCatch;
   const SeatLabel = selectable ? "button" : "div";
@@ -58,11 +60,13 @@ function OpponentSeat({
         ? "Offline"
         : player.saidUno && count === 1
           ? "UNO!"
-          : null;
+          : isTeammate
+            ? "Partner"
+            : null;
   const showDetails = Boolean(status || isDanger || onTarget);
   return (
     <div
-      className={`${styles.seat} ${player.eliminated ? "eliminated-seat" : ""} opponent ${position} ${active ? "active-seat" : ""} ${count === 1 ? "last-card-seat" : ""} ${isDanger ? "seat-mercy-danger" : ""}`}
+      className={`${styles.seat} ${player.eliminated ? "eliminated-seat" : ""} ${isTeammate ? "teammate-seat" : ""} opponent ${position} ${active ? "active-seat" : ""} ${count === 1 ? "last-card-seat" : ""} ${isDanger ? "seat-mercy-danger" : ""}`}
       data-seat={player.id}
       style={
         {

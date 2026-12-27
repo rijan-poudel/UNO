@@ -1,6 +1,6 @@
 // Device-local recovery for unfinished bot rounds. Storage never gates play.
 import type { Card } from '../types/card';
-import { STANDARD_COLORS } from '../types/card';
+import { DARK_COLORS, STANDARD_COLORS, getSideColors } from '../types/card';
 import { createGameDeck } from './gameSetup';
 import type { GameState } from '../types/game';
 import { validateGameRules } from './validateGameRules';
@@ -25,16 +25,20 @@ export function parseSavedRound(raw: string | null): GameState | null {
       game.currentPlayerIndex >= game.players.length ||
       ![1, -1].includes(game.direction) ||
       !(
-        game.activeColor === null || STANDARD_COLORS.includes(game.activeColor)
+        game.activeColor === null ||
+        STANDARD_COLORS.includes(game.activeColor) ||
+        DARK_COLORS.includes(game.activeColor)
       ) ||
       !Number.isSafeInteger(game.turnCount) ||
       game.turnCount < 0 ||
       !Number.isSafeInteger(game.pendingDraw) ||
       game.pendingDraw < 0 ||
-      game.pendingDraw % 2 !== 0 ||
+      (game.rules?.gameMode !== 'flip' && game.pendingDraw % 2 !== 0) ||
       (game.pendingDraw === 0
         ? game.pendingDrawType !== null
-        : !['draw2', 'wild4'].includes(game.pendingDrawType)) ||
+        : !['draw1', 'draw2', 'wild4', 'draw5'].includes(
+            game.pendingDrawType,
+          )) ||
       typeof game.drawnThisTurn !== 'boolean' ||
       !Array.isArray(game.drawPile) ||
       !Array.isArray(game.discardPile) ||
@@ -43,6 +47,15 @@ export function parseSavedRound(raw: string | null): GameState | null {
       return null;
 
     const rules = validateGameRules(game.rules);
+    if (
+      rules.gameMode === 'flip' &&
+      game.flipSide !== 'light' &&
+      game.flipSide !== 'dark'
+    )
+      return null;
+    const validColors = getSideColors(
+      rules.gameMode === 'flip' ? game.flipSide : 'light',
+    );
     const players: GameState['players'] = game.players;
     if (
       players.length > rules.maxPlayers ||
@@ -58,7 +71,9 @@ export function parseSavedRound(raw: string | null): GameState | null {
           typeof player.isBot !== 'boolean' ||
           typeof player.saidUno !== 'boolean' ||
           !Array.isArray(player.hand) ||
-          (player.hand.length === 0 && player.eliminated !== true) ||
+          (player.hand.length === 0 &&
+            player.eliminated !== true &&
+            game.pendingChallenge?.offenderId !== player.id) ||
           (player.eliminated !== undefined &&
             typeof player.eliminated !== 'boolean'),
       )
@@ -76,7 +91,11 @@ export function parseSavedRound(raw: string | null): GameState | null {
     const deck = createGameDeck(rules);
     const expected = new Map<string, number>();
     for (const card of deck) {
-      const key = `${card.color}:${card.value}`;
+      const face =
+        rules.gameMode === 'flip' && game.flipSide === 'dark' && card.flip
+          ? card.flip
+          : card;
+      const key = `${face.color}:${face.value}`;
       expected.set(key, (expected.get(key) ?? 0) + 1);
     }
     if (
@@ -92,6 +111,7 @@ export function parseSavedRound(raw: string | null): GameState | null {
         card.id.length > 100
       )
         return null;
+      if (rules.gameMode === 'flip' && !card.flip) return null;
       const key = `${card.color}:${card.value}`;
       const remaining = expected.get(key) ?? 0;
       if (remaining <= 0) return null;
@@ -100,7 +120,7 @@ export function parseSavedRound(raw: string | null): GameState | null {
     const top: Card = game.discardPile.at(-1);
     if (
       rules.gameMode !== 'all_wild' &&
-      (!STANDARD_COLORS.includes(game.activeColor) ||
+      (!validColors.includes(game.activeColor) ||
         (top.color !== 'wild' && top.color !== game.activeColor))
     )
       return null;
@@ -110,6 +130,21 @@ export function parseSavedRound(raw: string | null): GameState | null {
       (game.pendingRoulette.playerId !== players[game.currentPlayerIndex].id ||
         top.value !== 'wildColorRoulette' ||
         game.pendingDraw !== 0)
+    )
+      return null;
+    // A recoverable challenge still points at its victim and an open Draw Four.
+    const challenge = game.pendingChallenge;
+    if (
+      challenge &&
+      (challenge.playerId !== players[game.currentPlayerIndex].id ||
+        challenge.offenderId === challenge.playerId ||
+        !players.some((player) => player.id === challenge.offenderId) ||
+        !STANDARD_COLORS.includes(challenge.color) ||
+        !rules.challengeWild4 ||
+        rules.gameMode === 'all_wild' ||
+        top.value !== 'wild4' ||
+        game.pendingDraw !== 4 ||
+        game.pendingDrawType !== 'wild4')
     )
       return null;
 
@@ -130,6 +165,7 @@ export function parseSavedRound(raw: string | null): GameState | null {
     return {
       ...(roundId ? { roundId } : {}),
       ...(tableScore ? { tableScore } : {}),
+      ...(rules.gameMode === 'flip' ? { flipSide: game.flipSide } : {}),
       players,
       rules,
       drawPile: game.drawPile,
@@ -138,6 +174,15 @@ export function parseSavedRound(raw: string | null): GameState | null {
         ? {
             pendingRoulette: {
               playerId: game.pendingRoulette.playerId,
+            },
+          }
+        : {}),
+      ...(challenge
+        ? {
+            pendingChallenge: {
+              playerId: challenge.playerId,
+              offenderId: challenge.offenderId,
+              color: challenge.color,
             },
           }
         : {}),

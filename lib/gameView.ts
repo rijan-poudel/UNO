@@ -3,10 +3,16 @@ import type { Card } from '../types/card';
 import type { GameState } from '../types/game';
 import type { GameView } from '../types/multiplayer';
 
+function stripFlip(card: Card): Card {
+  if (!card.flip) return card;
+  return { id: card.id, color: card.color, value: card.value };
+}
+
 export function toGameView(game: GameState, viewerId: string): GameView {
   return {
     roundId: game.roundId,
     tableScore: game.tableScore,
+    flipSide: game.flipSide,
     players: game.players.map(
       ({ hand, id, name, avatarId, saidUno, isBot, eliminated }) => ({
         id,
@@ -16,16 +22,17 @@ export function toGameView(game: GameState, viewerId: string): GameView {
         isBot,
         eliminated,
         handCount: hand.length,
-        ...(id === viewerId ? { hand } : {}),
+        ...(id === viewerId ? { hand: hand.map(stripFlip) } : {}),
       }),
     ),
     drawPileCount: game.drawPile.length,
-    discardPile: game.discardPile,
+    discardPile: game.discardPile.map(stripFlip),
     currentPlayerIndex: game.currentPlayerIndex,
     direction: game.direction,
     activeColor: game.activeColor,
     pendingDraw: game.pendingDraw,
     pendingRoulette: game.pendingRoulette,
+    pendingChallenge: game.pendingChallenge,
     pendingDrawType: game.pendingDrawType,
     drawnThisTurn: game.drawnThisTurn,
     winnerId: game.winnerId,

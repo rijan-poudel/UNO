@@ -10,12 +10,14 @@ import './check-saved-round';
 import './check-game-view';
 import './check-bot-difficulty';
 import './check-table-score';
+import './check-points-match';
 import './check-turn-cue';
 import './check-lobby';
 import './check-entry';
 import './check-controller';
 import './check-game-activity';
 import './check-practice';
+import './check-engine-fuzz';
 import {
   getCardFlight,
   getDealDelay,

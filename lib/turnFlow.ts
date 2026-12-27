@@ -11,6 +11,8 @@ export const FORCED_DRAW_DELAY_MS = 1400;
 export function hasForcedPenalty(game: GameState): boolean {
   return (
     !game.winnerId &&
+    // A challengeable Draw Four waits for the victim's own decision.
+    !game.pendingChallenge &&
     game.pendingDraw > 0 &&
     getPlayableCards(
       game.players[game.currentPlayerIndex].hand,

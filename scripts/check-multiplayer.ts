@@ -282,15 +282,18 @@ async function request<T>(
 }
 async function main() {
   try {
-    const host = await connect();
+    let host = await connect();
     const guest = await connect();
     const hostDevice = randomBytes(12).toString('hex');
-    const guestDevice = randomBytes(12).toString('hex');
-    const created = await request<{ room: RoomSnapshot; playerId: string }>(
-      host,
-      'room:create',
-      { playerName: 'Smoke host', deviceId: hostDevice },
-    );
+    let guestDevice = randomBytes(12).toString('hex');
+    const created = await request<{
+      room: RoomSnapshot;
+      playerId: string;
+      reconnectToken: string;
+    }>(host, 'room:create', {
+      playerName: 'Smoke host',
+      deviceId: hostDevice,
+    });
     const roomId = created.room.roomId;
     assert.match(
       roomId,
@@ -303,6 +306,50 @@ async function main() {
       { roomId, playerName: 'Smoke guest', deviceId: guestDevice },
     );
     assert.equal(joined.room.players.length, 2);
+
+    // A lobby refresh drops the transport without a leave: the seat and the
+    // host role must survive it, and the guest must see the host as offline.
+    const offlineHost = new Promise<RoomSnapshot>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error('No host-offline update after the refresh')),
+        5000,
+      );
+      const onUpdate = (snapshot: RoomSnapshot) => {
+        // The join broadcast may still be in flight; wait for the real one.
+        if (
+          snapshot.players.find(
+            (player) => player.playerId === created.playerId,
+          )?.connected === false
+        ) {
+          clearTimeout(timer);
+          guest.off('room:update', onUpdate);
+          resolve(snapshot);
+        }
+      };
+      guest.on('room:update', onUpdate);
+    });
+    host.disconnect();
+    const whileAway = await offlineHost;
+    assert.equal(whileAway.hostPlayerId, created.playerId);
+    assert.equal(whileAway.players.length, 2);
+    assert.equal(
+      whileAway.players.find((player) => player.playerId === created.playerId)
+        ?.connected,
+      false,
+    );
+    host = await connect();
+    const refreshed = await request<{
+      room: RoomSnapshot;
+      playerId: string;
+    }>(host, 'room:join', {
+      roomId,
+      playerName: 'Smoke host',
+      deviceId: hostDevice,
+      reconnectToken: created.reconnectToken,
+    });
+    assert.equal(refreshed.playerId, created.playerId);
+    assert.equal(refreshed.room.hostPlayerId, created.playerId);
+    assert.equal(refreshed.room.players.length, 2);
     const roomRules = {
       botDifficulty: 'tactical',
       startingHandSize: 5,
@@ -352,11 +399,19 @@ async function main() {
     assert.equal(unchanged.room.game, null);
 
     await request(host, 'room:add-bot', { roomId });
-    // Remove a seat, then add a new one: room/game identifiers must still agree.
+    // A removed device cannot walk straight back in; a fresh device can.
     await request(host, 'room:kick', {
       roomId,
       targetPlayerId: joined.playerId,
     });
+    const refused = (await guest.timeout(5000).emitWithAck('room:join', {
+      roomId,
+      playerName: 'Smoke guest',
+      deviceId: guestDevice,
+    })) as Ack<unknown>;
+    assert.equal(refused.ok, false);
+    assert.match(String(refused.error), /removed/);
+    guestDevice = randomBytes(12).toString('hex');
     const rejoined = await request<{ room: RoomSnapshot; playerId: string }>(
       guest,
       'room:join',

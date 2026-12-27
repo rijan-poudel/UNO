@@ -3,8 +3,8 @@
 // Deck generation and shuffling utilities.
 // ============================================================
 
-import type { Card, CardColor, CardValue } from '../types/card';
-import { STANDARD_COLORS } from '../types/card';
+import type { Card, CardColor, CardFace, CardValue } from '../types/card';
+import { DARK_COLORS, STANDARD_COLORS } from '../types/card';
 
 // ── Internal ID generation ────────────────────────────────────────────────────
 
@@ -180,6 +180,91 @@ export function createAllWildDeck(): Card[] {
   for (let i = 0; i < 4; i++) cards.push(makeCard('wild', 'wildForcedSwap'));
 
   return cards;
+}
+
+/**
+ * Creates a fresh 112-card double-sided UNO Flip deck matching Mattel's spec.
+ * Light side: 4 standard colors × (1-9 × 2, Draw One × 2, Reverse × 2, Skip × 2, Flip × 2) + 4 Wild + 4 Wild Draw Two.
+ * Dark side: 4 dark colors × (1-9 × 2, Draw Five × 2, Reverse × 2, Skip Everyone × 2, Flip × 2) + 4 Wild + 4 Wild Draw Color.
+ * Flip cards always pair with Flip cards so flipping guarantees a non-wild active color.
+ */
+export function createFlipDeck(): Card[] {
+  const lightRegular: CardFace[] = [];
+  const lightFlips: CardFace[] = [];
+  const lightWilds: CardFace[] = [];
+  for (const color of STANDARD_COLORS) {
+    for (const n of [
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+    ] as CardValue[]) {
+      lightRegular.push({ color, value: n }, { color, value: n });
+    }
+    for (const action of ['draw1', 'reverse', 'skip'] as CardValue[]) {
+      lightRegular.push({ color, value: action }, { color, value: action });
+    }
+    lightFlips.push({ color, value: 'flip' }, { color, value: 'flip' });
+  }
+  for (let i = 0; i < 4; i++) {
+    lightWilds.push({ color: 'wild', value: 'wild' });
+    lightWilds.push({ color: 'wild', value: 'draw2' });
+  }
+
+  const darkRegular: CardFace[] = [];
+  const darkFlips: CardFace[] = [];
+  const darkWilds: CardFace[] = [];
+  for (const color of DARK_COLORS) {
+    for (const n of [
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+    ] as CardValue[]) {
+      darkRegular.push({ color, value: n }, { color, value: n });
+    }
+    for (const action of ['draw5', 'reverse', 'skipEveryone'] as CardValue[]) {
+      darkRegular.push({ color, value: action }, { color, value: action });
+    }
+    darkFlips.push({ color, value: 'flip' }, { color, value: 'flip' });
+  }
+  for (let i = 0; i < 4; i++) {
+    darkWilds.push({ color: 'wild', value: 'wild' });
+    darkWilds.push({ color: 'wild', value: 'wildDrawColor' });
+  }
+
+  const pair = (lights: CardFace[], darks: CardFace[]): Card[] => {
+    const shuffledDarks = [...darks];
+    for (let i = shuffledDarks.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffledDarks[i], shuffledDarks[j]] = [
+        shuffledDarks[j],
+        shuffledDarks[i],
+      ];
+    }
+    return lights.map((light, i) => ({
+      id: makeCardId(),
+      color: light.color,
+      value: light.value,
+      flip: shuffledDarks[i],
+    }));
+  };
+
+  return [
+    ...pair(lightRegular, darkRegular),
+    ...pair(lightFlips, darkFlips),
+    ...pair(lightWilds, darkWilds),
+  ];
 }
 
 // ── Shuffle ───────────────────────────────────────────────────────────────────

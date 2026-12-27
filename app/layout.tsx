@@ -7,6 +7,7 @@ import "./arena.css";
 import "./home.css";
 import "./club.css";
 import "./settings.css";
+import { SITE_DESCRIPTION, SITE_TAGLINE, SITE_URL } from "./site";
 
 const bodyFont = Outfit({
   variable: "--font-body",
@@ -20,16 +21,56 @@ const cardFont = Space_Grotesk({
   display: "swap",
 });
 
+const title = `UNO — ${SITE_TAGLINE}`;
+
 export const metadata: Metadata = {
-  title: "UNO — Your table. Your rules.",
-  description:
-    "A seat for everyone. Play UNO with friends or bots, with your favorite house rules.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: title, template: "%s — UNO" },
+  description: SITE_DESCRIPTION,
+  applicationName: "UNO",
+  category: "games",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "UNO",
+    locale: "en_US",
+    url: "/",
+    title,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description: SITE_DESCRIPTION,
+  },
+  robots: { index: true, follow: true },
+  // Add to Home Screen opens the game without browser chrome.
+  appleWebApp: {
+    capable: true,
+    title: "UNO",
+    statusBarStyle: "black-translucent",
+  },
 };
+
+// Search engines and assistants see a free, browser-playable game.
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  name: "UNO",
+  description: SITE_DESCRIPTION,
+  url: SITE_URL,
+  applicationCategory: "Game",
+  operatingSystem: "Any",
+  genre: ["Card game"],
+  playMode: ["MultiPlayer", "SinglePlayer"],
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#123d86",
+  themeColor: "#154ab8",
 };
 
 export default function RootLayout({
@@ -43,20 +84,12 @@ export default function RootLayout({
             __html: `(function(){try{var t=localStorage.getItem('uno.preferred.theme');if(['paper','midnight','forest','sunset'].includes(t))document.documentElement.dataset.theme=t}catch(e){}try{document.documentElement.dataset.cardStyle=localStorage.getItem('uno.settings.cardStyle')==='nordic'?'nordic':'swiss'}catch(e){document.documentElement.dataset.cardStyle='swiss'}})();`,
           }}
         />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
       </head>
       <body className={`${bodyFont.variable} ${cardFont.variable}`}>
-        <template
-          dangerouslySetInnerHTML={{
-            __html:
-              "<!-- focused-account-20261026. THESIS: One task per screen; optional account tools open from the avatar. OWN-WORLD: UNO Color play, Outfit, blue arena, native cards, theme-aware panels and amber actions. STORY: Join by code; accept friends separately; invite accepted friends with one tap. FIRST VIEWPORT: Play/Create/Join and an avatar; account sidebar with one mounted panel, mobile section picker, fixed Done. FORM: User-specified focused account extension; native popover reveal and non-blocking invitation notices. FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->",
-          }}
-        />
-        <span hidden data-design-contract="color-play">
-          UNO Color play: user-approved blue arena, Color court portraits, vivid
-          native cards, amber turn cues, a calm title screen and shared
-          components with preset moods. Contract:
-          .impeccable/review/experience-reset/contract.md.
-        </span>
         {children}
         <Toaster
           position="bottom-right"
