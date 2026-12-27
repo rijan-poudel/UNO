@@ -20,16 +20,18 @@ export default defineConfig({
       use: { browserName: 'chromium' },
     },
   ],
+  // CI already runs a socket server for check:multiplayer; a second one on
+  // :3001 fails with "already used", so reuse whatever is healthy.
   webServer: [
     {
       command: 'npx tsx server/socketServer.ts',
       url: 'http://localhost:3001/health',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: true,
       timeout: 30_000,
       env: {
         ...process.env,
         PORT: '3001',
-        UNO_ALLOW_LOCAL_CORS: '1',
+        UNO_ALLOW_LOCAL_CORS: 'true',
       },
     },
     {

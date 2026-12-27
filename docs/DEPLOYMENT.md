@@ -26,7 +26,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for engine/state flow details and [CASE_S
 | :--- | :--- | :--- |
 | `PORT` / `UNO_SOCKET_PORT` | `3001` | HTTP + WebSocket listen port (exposes `/health` JSON). |
 | `UNO_CORS_ORIGINS` | `""` | Comma-separated allowed frontend origins (e.g., `https://uno-wheat-ten.vercel.app`). |
-| `UNO_ALLOW_LOCAL_CORS` | unset | Set to `1` to allow localhost/LAN origins when testing with `NODE_ENV=production`. |
+| `UNO_ALLOW_LOCAL_CORS` | unset | Set to `true` to allow localhost/LAN origins when testing with `NODE_ENV=production`. |
 | `UNO_MAX_ROOMS` | `1000` | Concurrent room cap before evicting idle rooms / rejecting new creates. |
 | `UNO_ROOM_SNAPSHOT_FILE` | unset | Optional file path for atomic JSON room snapshot persistence across graceful shutdowns (`SIGINT`/`SIGTERM`). Defaults to pure in-memory storage for zero-config local dev. |
 | `UNO_RATE_LIMIT_ROOM` / `_SOCIAL` / `_ACTION` / `_EMOTE` | env-scaled | Optional overrides for per-socket sliding-window rate limits. |

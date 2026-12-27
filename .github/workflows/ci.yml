@@ -2,10 +2,14 @@ name: Verify game
 on:
   push:
   pull_request:
+permissions: contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,10 +23,9 @@ jobs:
       - run: npm run check:audio
       - run: npm run test:unit
       - name: Check multiplayer protocol
+        # The socket server stays up for the E2E step below; Playwright reuses it.
         run: |
           npm run start:socket > /tmp/uno-socket.log 2>&1 &
-          SOCKET_PID=$!
-          trap 'kill "$SOCKET_PID" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
             if curl -fsS http://localhost:3001/health; then break; fi
             sleep 1
@@ -33,4 +36,11 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run 2-browser online E2E test
         run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
       - run: npm audit --omit=dev

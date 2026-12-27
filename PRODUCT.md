@@ -102,7 +102,7 @@ Local games have one human and up to five bots. Online games use a Socket.IO ser
 - Preserve configurable rules, wild color selection, draw stacking, UNO declarations and call-outs, invitations, bot seats, and rematches.
 - Sound must respond to the current action without delaying turns or playing stale events.
 - Small screens need readable cards, accessible controls, and a hand that remains usable with many cards.
-- No test framework is configured; do not install one without asking.
+- Unit tests run on Vitest and browser journeys on Playwright; do not add another framework without asking.
 
 ## Long-term Direction
 

@@ -24,7 +24,7 @@ Open **[http://localhost:3004](http://localhost:3004)**. The Next.js frontend ru
 - **Three game editions + house rules**: **Classic UNO**, **UNO Show ’Em No Mercy** (Mercy Rule knockouts, draw stacking, Color Roulette), and **UNO All Wild**, plus customizable rule profiles and end-to-end **pair play**.
 - **Smart local & online bots**: Casual, Standard, and Tactical bot levels with public-info strategy, pair-play support, and catchable missed UNO calls.
 - **Private 6-seat online rooms**: Room codes, friend codes & invites, private per-player hands (never leaking opponent cards), `reconnectToken` session recovery, quick table reactions (mutable & rate-limited), and cold-start `/health` server wake UX.
-- **Cut-paper craft & accessibility**: Four color themes, crisp SVG cut-paper cards, reduced-motion parity, roving keyboard navigation (`D` draw, `P` pass, `U` UNO, `M` menu), and live-region screen-reader turn announcements.
+- **Cut-paper craft & accessibility**: crisp SVG cut-paper cards, reduced-motion parity, roving keyboard navigation (`D` draw, `P` pass, `U` UNO, `M` menu), and live-region screen-reader turn announcements.
 
 ## Verification
 
