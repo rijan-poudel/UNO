@@ -14,9 +14,11 @@ import type { Card, CardColor } from '../types/card';
 import { isWildCard, isDrawCard, STANDARD_COLORS } from '../types/card';
 import {
   canDeclareUno,
+  canChallengeWild4,
   canJumpInPlay,
   canPlayCard,
   getCardPlayChoices,
+  isChallengeableWild4Play,
 } from './gameRules';
 import { advanceTurn, getNextPlayerIndex } from './turns';
 import { shuffleDeck } from './deck';
@@ -286,6 +288,7 @@ function resolveDeadlock(state: GameState): GameState {
     winnerId: taker.player.id,
     pendingDraw: 0,
     pendingDrawType: null,
+    pendingChallenge: undefined,
     lastAction: { type: 'deadlock', playerId: taker.player.id },
   };
 }
@@ -584,6 +587,12 @@ export function playCard(
     );
   }
 
+  // A free-turn Wild Draw Four claims the hand holds nothing of the color that
+  // was active. The next player may test that claim before responding.
+  const previousColor = state.activeColor;
+  const challengeable =
+    !isJumpIn && card.value === 'wild4' && isChallengeableWild4Play(state);
+
   // Determine new active color (resolveCardEffect may override this for wild4).
   const newActiveColor: CardColor = isWildCard(card)
     ? (chosenColor ??
@@ -649,12 +658,15 @@ export function playCard(
     // Clear pending draw only for non-draw cards; draw cards add to it in resolveCardEffect.
     pendingDraw: isDrawCard(card) ? effectiveState.pendingDraw : 0,
     pendingDrawType: isDrawCard(card) ? effectiveState.pendingDrawType : null,
+    // Stacking or answering any other way lets the previous Draw Four stand.
+    pendingChallenge: undefined,
     lastAction,
   };
 
   // ── Win condition ────────────────────────────────────────────────────────
   if (
     postPlayHand.length === 0 &&
+    !challengeable &&
     !(state.rules.sevenZero && (card.value === '7' || card.value === '0')) &&
     card.value !== 'wildForcedSwap' &&
     card.value !== 'shuffle'
@@ -671,7 +683,19 @@ export function playCard(
     chosenColor,
     options.targetPlayerId,
   );
+  if (challengeable && previousColor) {
+    newState = {
+      ...newState,
+      pendingChallenge: {
+        playerId: newState.players[newState.currentPlayerIndex].id,
+        offenderId: player.id,
+        color: previousColor,
+      },
+    };
+  }
   newState = applyMercyRule(newState);
+  // Going out on a challengeable Draw Four only wins once its target lets it stand.
+  if (newState.pendingChallenge) return newState;
   const empty = newState.players.find(
     (entry) => !entry.eliminated && entry.hand.length === 0,
   );
@@ -817,11 +841,77 @@ export function drawRequiredCards(
     ...updated,
     pendingDraw: 0,
     pendingDrawType: null,
+    // Taking the cards lets a challenged Draw Four stand.
+    pendingChallenge: undefined,
     lastAction: { type: 'draw', playerId: player.id, count: drawn.length },
   };
 
   // Advance the turn after the forced draw resolves.
-  return applyMercyRule(advanceTurn(updated));
+  const next = applyMercyRule(advanceTurn(updated));
+  if (next.winnerId) return next;
+  const empty = next.players.find(
+    (entry) => !entry.eliminated && entry.hand.length === 0,
+  );
+  return empty ? { ...next, winnerId: empty.id } : next;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Challenge the Wild Draw Four aimed at the current player. The offender's live
+ * hand settles it: holding the color that was active means a bluff and four
+ * cards for them; an honest play costs the challenger six. The challenger loses
+ * their turn either way, and an offender who went out on the card now wins.
+ */
+export function challengeWild4(
+  state: GameState,
+  playerIndex: number,
+): GameState {
+  if (state.winnerId) throw new Error('Game is already over.');
+  if (playerIndex !== state.currentPlayerIndex) {
+    throw new Error(`It is not player ${playerIndex}'s turn.`);
+  }
+  if (!canChallengeWild4(state, playerIndex)) {
+    throw new Error(
+      'Only the player facing a Wild Draw Four can challenge it.',
+    );
+  }
+  const challenge = state.pendingChallenge;
+  if (!challenge) throw new Error('No challenge is pending.');
+  const offenderIndex = state.players.findIndex(
+    (player) => player.id === challenge.offenderId,
+  );
+  if (offenderIndex === -1) throw new Error('The challenger left the table.');
+  const challenger = state.players[playerIndex];
+  const offender = state.players[offenderIndex];
+  const guilty = offender.hand.some((card) => card.color === challenge.color);
+  const takerIndex = guilty ? offenderIndex : playerIndex;
+  const taker = state.players[takerIndex];
+  const { drawn, state: afterDraw } = drawCardsFromPile(state, guilty ? 4 : 6);
+
+  let updated = updatePlayer(afterDraw, takerIndex, {
+    hand: [...taker.hand, ...drawn],
+    saidUno: false,
+  });
+  updated = {
+    ...updated,
+    pendingDraw: 0,
+    pendingDrawType: null,
+    pendingChallenge: undefined,
+    lastAction: {
+      type: 'challenge',
+      challengerId: challenger.id,
+      offenderId: offender.id,
+      guilty,
+      penalty: drawn.length,
+    },
+  };
+  const next = applyMercyRule(advanceTurn(updated));
+  if (next.winnerId) return next;
+  const empty = next.players.find(
+    (entry) => !entry.eliminated && entry.hand.length === 0,
+  );
+  return empty ? { ...next, winnerId: empty.id } : next;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ import { getCardPlayChoices, getPlayableCards } from './gameRules';
 import { getNextPlayerIndex } from './turns';
 import {
   callOutUno,
+  challengeWild4,
   chooseRouletteColor,
   declareUno,
   drawOneCard,
@@ -20,6 +21,7 @@ import {
   passTurn,
   playCard,
 } from './gameActions';
+import { canChallengeWild4 } from './gameRules';
 import type { BotDifficulty } from '../types/rules';
 
 export const BOT_DIFFICULTY_OPTIONS = [
@@ -271,11 +273,31 @@ export function getBotMove(state: GameState, playerIndex: number): BotAction {
     difficulty === 'tactical'
       ? scoreTacticalCard(card, player.hand, state)
       : scoreCard(card);
+  /**
+   * A Draw Four played against the color is a bluff the next player may call.
+   * From public information it is only worth the risk against a rival about
+   * to go out; casual seats never weigh it.
+   */
+  const bluffCost = (card: Card): number => {
+    if (
+      card.value !== 'wild4' ||
+      !state.rules.challengeWild4 ||
+      state.rules.gameMode === 'all_wild' ||
+      state.pendingDraw > 0 ||
+      !player.hand.some((entry) => entry.color === state.activeColor)
+    )
+      return 0;
+    const nextCount = state.players[getNextPlayerIndex(state)].hand.length;
+    return nextCount <= 2 ? 0 : difficulty === 'tactical' ? 60 : 100;
+  };
   const best =
     difficulty === 'casual'
       ? playable[0]
       : playable
-          .map((card) => ({ card, value: baseScore(card) - selfHarm(card) }))
+          .map((card) => ({
+            card,
+            value: baseScore(card) - selfHarm(card) - bluffCost(card),
+          }))
           .sort((a, b) => b.value - a.value)[0].card;
 
   // Every legal play would hurt this seat: take the cards instead of throwing.
@@ -359,6 +381,28 @@ function botRemembersUno(game: GameState, index: number): boolean {
   return (hash >>> 0) % 100 >= missPercent;
 }
 
+/**
+ * Whether a bot tests the Draw Four aimed at it. The decision uses only public
+ * information — a seat about to go out is the bluff worth catching — and stays
+ * deterministic for a given turn. Unattended human seats take the cards.
+ */
+function botChallenges(game: GameState, index: number): boolean {
+  const player = game.players[index];
+  const offender = game.players.find(
+    (entry) => entry.id === game.pendingChallenge?.offenderId,
+  );
+  if (!player.isBot || !offender) return false;
+  const base = { casual: 25, standard: 40, tactical: 55 }[
+    game.rules.botDifficulty ?? 'standard'
+  ];
+  const chance = Math.min(85, base + (offender.hand.length <= 1 ? 30 : 0));
+  let hash = 2166136261;
+  for (const character of `${game.roundId ?? ''}:${game.turnCount}:${player.id}:challenge`) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  }
+  return (hash >>> 0) % 100 < chance;
+}
+
 function applyMove(
   state: GameState,
   index: number,
@@ -394,6 +438,8 @@ export function playBotStep(game: GameState): GameState {
       index,
       getBotPreferredColor(game.players[index].hand),
     );
+  if (canChallengeWild4(game, index) && botChallenges(game, index))
+    return challengeWild4(game, index);
   // A knocked-out seat can never be caught out; accusing one throws.
   const target = game.players.findIndex(
     (player, seat) =>

@@ -102,6 +102,8 @@ export function validateGameRules(input: unknown = {}): GameRules {
   }
   if (result.gameMode === 'no_mercy')
     result.maxPlayers = Math.min(result.maxPlayers, 6);
+  // All Wild has no colors to bluff about; keep the rule from naming a custom game.
+  if (result.gameMode === 'all_wild') result.challengeWild4 = false;
   if (result.gameMode === 'all_wild' && !result.canFinishWithActionCard) {
     throw new Error(
       'All Wild needs action-card finishes because its deck has no numbers.',

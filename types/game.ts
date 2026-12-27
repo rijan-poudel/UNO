@@ -50,7 +50,15 @@ export type LastAction =
   | { type: "callOut"; callerId: string; targetId: string; penalty: number }
   | { type: "mercyElimination"; playerId: string }
   /** Nobody could play or draw; the lightest hand took a deadlocked table. */
-  | { type: "deadlock"; playerId: string };
+  | { type: "deadlock"; playerId: string }
+  /** A Wild Draw Four was challenged; `guilty` means the offender was bluffing. */
+  | {
+      type: "challenge";
+      challengerId: string;
+      offenderId: string;
+      guilty: boolean;
+      penalty: number;
+    };
 
 // ── Game State ────────────────────────────────────────────────────────────────
 
@@ -115,6 +123,15 @@ export interface GameState {
 
   /** Color Roulette is chosen by its recipient, after the card is played. */
   pendingRoulette?: { playerId: string };
+  /**
+   * A Wild Draw Four the next player may still challenge. Only the color that
+   * was active before the play is kept; guilt is read from the live hand.
+   */
+  pendingChallenge?: {
+    playerId: string;
+    offenderId: string;
+    color: CardColor;
+  };
 
   /**
    * Cards that have been played. The current top is the last element.

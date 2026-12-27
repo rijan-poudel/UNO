@@ -147,6 +147,13 @@ const RULES: Array<{
     description: "Answer a +2 with a wild +4.",
   },
   {
+    key: "challengeWild4",
+    group: "Drawing & stacking",
+    label: "Challenge wild draw four",
+    description:
+      "Allow +4 bluffs. The next player may challenge: caught draws 4, wrong challenge draws 6.",
+  },
+  {
     key: "drawUntilPlayable",
     group: "Drawing & stacking",
     label: "Draw until you can play",
@@ -515,6 +522,7 @@ export default function SettingsModal({
                                       "drawUntilPlayable",
                                       "allowStartingActionCard",
                                       "canFinishWithActionCard",
+                                      "challengeWild4",
                                     ].includes(rule.key)
                                   ) &&
                                   !(

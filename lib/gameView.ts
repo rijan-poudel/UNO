@@ -26,6 +26,7 @@ export function toGameView(game: GameState, viewerId: string): GameView {
     activeColor: game.activeColor,
     pendingDraw: game.pendingDraw,
     pendingRoulette: game.pendingRoulette,
+    pendingChallenge: game.pendingChallenge,
     pendingDrawType: game.pendingDrawType,
     drawnThisTurn: game.drawnThisTurn,
     winnerId: game.winnerId,

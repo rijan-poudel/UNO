@@ -38,6 +38,12 @@ export function describeGameAction(
       return `${name(action.playerId)} was knocked out by the Mercy Rule.`;
     case 'deadlock':
       return `Nobody could play or draw · ${name(action.playerId)} holds the fewest cards`;
+    case 'challenge':
+      return `${name(action.challengerId)} challenged ${name(action.offenderId)}’s Draw Four · ${
+        action.guilty
+          ? `caught bluffing · ${name(action.offenderId)} draws ${action.penalty}`
+          : `honest play · ${name(action.challengerId)} draws ${action.penalty}`
+      }`;
   }
 }
 

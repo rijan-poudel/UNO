@@ -45,6 +45,7 @@ import {
 } from '../types/rules';
 import {
   playCard,
+  challengeWild4,
   chooseRouletteColor,
   drawOneCard,
   drawRequiredCards,
@@ -1045,6 +1046,13 @@ function handleGameAction(
           targetPlayerId: action.targetPlayerId,
         },
       );
+      clearWildChoiceTimer(room.roomId);
+      room.pendingColorChoice = null;
+      break;
+    }
+    case 'challengeWild4': {
+      requireTurn();
+      room.game = challengeWild4(state, actorIndex);
       clearWildChoiceTimer(room.roomId);
       room.pendingColorChoice = null;
       break;

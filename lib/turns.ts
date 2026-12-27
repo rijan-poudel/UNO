@@ -112,6 +112,7 @@ function guardRepetition(state: GameState): GameState {
     pendingDraw: 0,
     pendingDrawType: null,
     pendingRoulette: undefined,
+    pendingChallenge: undefined,
     lastAction: { type: 'deadlock', playerId: taker.player.id },
   };
 }

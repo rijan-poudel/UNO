@@ -135,6 +135,7 @@ export default function GameBoard({
     pendingWild,
     drawnThisTurn,
     canPass,
+    canChallenge,
   } = api;
   const phonePortrait = usePhonePortrait();
   const root = useRef<HTMLDivElement>(null);
@@ -456,6 +457,10 @@ export default function GameBoard({
         event.preventDefault();
         act(api.pass);
       }
+      if (event.key.toLowerCase() === "c" && isLocalTurn && canChallenge) {
+        event.preventDefault();
+        act(api.challengeWild4);
+      }
       if (event.key.toLowerCase() === "u" && canSayUno) {
         event.preventDefault();
         primeTableAudioFromUserGesture();
@@ -467,6 +472,7 @@ export default function GameBoard({
   }, [
     act,
     api,
+    canChallenge,
     canPass,
     canSayUno,
     drawnThisTurn,
@@ -526,7 +532,13 @@ export default function GameBoard({
     !!winner ||
     pendingAction ||
     !!(online && !online.connected);
-  const mustDraw = isLocalTurn && !drawDisabled && playable.length === 0;
+  const mustDraw =
+    isLocalTurn && !drawDisabled && playable.length === 0 && !canChallenge;
+  const challengeOffender = game.pendingChallenge
+    ? game.players.find(
+        (entry) => entry.id === game.pendingChallenge?.offenderId,
+      )
+    : undefined;
   const activeColor =
     game.activeColor && game.activeColor !== "wild" ? game.activeColor : "red";
   const turnTitle = winner
@@ -534,15 +546,17 @@ export default function GameBoard({
     : pendingWild
       ? "Pick your next color"
       : isLocalTurn
-        ? game.pendingDraw
-          ? `Draw ${game.pendingDraw}${playable.length ? " or stack" : " cards"}`
-          : drawnThisTurn
-            ? playable.length
-              ? "Play a card or pass"
-              : "No match this time"
-            : playable.length
-              ? "Your move."
-              : "No match? Take a card."
+        ? canChallenge
+          ? `Challenge ${challengeOffender?.name ?? "opponent"}’s +4 or draw ${game.pendingDraw}`
+          : game.pendingDraw
+            ? `Draw ${game.pendingDraw}${playable.length ? " or stack" : " cards"}`
+            : drawnThisTurn
+              ? playable.length
+                ? "Play a card or pass"
+                : "No match this time"
+              : playable.length
+                ? "Your move."
+                : "No match? Take a card."
         : `${currentPlayer.name}’s turn`;
   const commitCard = (card: Card, options: PlayOptions = {}) => {
     if (
@@ -889,9 +903,11 @@ export default function GameBoard({
                 className={`draw-pile ${game.pendingDraw ? "penalty-deck" : ""} ${!drawDisabled ? "turn-hint" : ""} ${mustDraw ? "must-draw" : ""}`}
                 disabled={drawDisabled}
                 aria-label={
-                  game.pendingDraw
-                    ? `Draw ${game.pendingDraw} penalty cards`
-                    : "Draw a card"
+                  canChallenge
+                    ? `Accept ${game.pendingDraw} penalty cards without challenging`
+                    : game.pendingDraw
+                      ? `Draw ${game.pendingDraw} penalty cards`
+                      : "Draw a card"
                 }
                 aria-keyshortcuts="D"
                 onClick={() => act(api.drawCard)}
@@ -1012,7 +1028,7 @@ export default function GameBoard({
           />
         </section>
         <section
-          className={`hand-section ${isLocalTurn ? "your-turn" : ""} ${canPass || canPlaySelected ? "has-hand-actions" : ""}`}
+          className={`hand-section ${isLocalTurn ? "your-turn" : ""} ${canPass || canChallenge || canPlaySelected ? "has-hand-actions" : ""}`}
           aria-label={`Your hand, ${cards.length} ${cards.length === 1 ? "card" : "cards"}`}
           data-seat={localPlayer.id}
           style={{ "--hand-crop-margin": `${handFit.crop}px` } as CSSProperties}
@@ -1047,6 +1063,34 @@ export default function GameBoard({
                     <span className="uno-called" role="status">
                       <Check size={13} /> UNO called
                     </span>
+                  )}
+                  {isLocalTurn && canChallenge && (
+                    <>
+                      <button
+                        type="button"
+                        className="button challenge-button"
+                        disabled={
+                          pendingAction || !!(online && !online.connected)
+                        }
+                        aria-keyshortcuts="C"
+                        aria-label={`Challenge ${challengeOffender?.name ?? "opponent"}’s Wild Draw Four`}
+                        onClick={() => act(api.challengeWild4)}
+                      >
+                        <AlertCircle size={15} aria-hidden="true" />
+                        Challenge!
+                      </button>
+                      <button
+                        type="button"
+                        className="button pass-button secondary"
+                        disabled={
+                          pendingAction || !!(online && !online.connected)
+                        }
+                        aria-keyshortcuts="D"
+                        onClick={() => act(api.drawCard)}
+                      >
+                        Accept +{game.pendingDraw}
+                      </button>
+                    </>
                   )}
                   {isLocalTurn &&
                     (canPass ? (

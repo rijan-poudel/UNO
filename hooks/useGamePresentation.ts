@@ -514,7 +514,8 @@ export function useGamePresentation(
         playTableChime(ACTION_SOUNDS[action.card.value] ?? "cardPlay");
       else if (action.type === "draw") playTableChime("draw");
       else if (action.type === "declareUno") playTableChime("uno");
-      else if (action.type === "callOut") playTableChime("callOut");
+      else if (action.type === "callOut" || action.type === "challenge")
+        playTableChime("callOut");
     }
   }, [game, localPlayerId, root, layoutKey]);
   useEffect(() => {

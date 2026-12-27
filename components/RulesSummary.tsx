@@ -46,6 +46,14 @@ export default function RulesSummary({
         ? "Equal or higher draw cards"
         : stacking || "Off",
     ],
+    ...(active.gameMode !== "all_wild"
+      ? [
+          [
+            "Wild +4 challenge",
+            active.challengeWild4 ? "On (caught: 4 · wrong: 6)" : "Off",
+          ],
+        ]
+      : []),
     [
       "Matching-number pairs",
       !active.allowDoublePlaySameNumber

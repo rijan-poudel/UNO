@@ -34,7 +34,11 @@ const cardColorSchema = z.enum(['red', 'yellow', 'green', 'blue', 'wild']);
 export const socialSyncSchema = z.unknown().optional();
 
 export const socialRequestSchema = z.object({
-  targetFriendCode: z.string().trim().min(1, 'Enter a valid friend code.').max(16),
+  targetFriendCode: z
+    .string()
+    .trim()
+    .min(1, 'Enter a valid friend code.')
+    .max(16),
 });
 
 export const socialRespondSchema = z.object({
@@ -47,7 +51,11 @@ export const socialRemoveSchema = z.object({
 });
 
 export const profileAvatarSchema = z.object({
-  avatarId: z.string().trim().min(1, 'Choose one of the available avatars.').max(200),
+  avatarId: z
+    .string()
+    .trim()
+    .min(1, 'Choose one of the available avatars.')
+    .max(200),
 });
 
 export const presenceUpdateSchema = z.object({
@@ -126,7 +134,10 @@ export const roomKickSchema = z.object({
 const multiplayerActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('resumeControl') }),
   z.object({ type: z.literal('chooseRouletteColor'), color: cardColorSchema }),
-  z.object({ type: z.literal('prepareWild'), cardId: z.string().min(1).max(64) }),
+  z.object({
+    type: z.literal('prepareWild'),
+    cardId: z.string().min(1).max(64),
+  }),
   z.object({ type: z.literal('cancelWildChoice') }),
   z.object({
     type: z.literal('play'),
@@ -136,6 +147,7 @@ const multiplayerActionSchema = z.discriminatedUnion('type', [
     declareUno: z.boolean().optional(),
     targetPlayerId: z.string().min(1).max(40).optional(),
   }),
+  z.object({ type: z.literal('challengeWild4') }),
   z.object({ type: z.literal('draw') }),
   z.object({ type: z.literal('pass') }),
   z.object({ type: z.literal('sayUno') }),

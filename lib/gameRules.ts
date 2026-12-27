@@ -41,6 +41,8 @@ function isBlockedFinish(
 /**
  * Classic keeps the official Wild Draw Four restriction: the card is only
  * legal while holding nothing of the active color. A regular Wild stays legal.
+ * With the challenge rule on, the restriction becomes a promise the next
+ * player may test instead of a block.
  */
 function isRestrictedWild4(
   card: Card,
@@ -49,9 +51,42 @@ function isRestrictedWild4(
 ): boolean {
   return (
     state.rules.gameMode === 'classic' &&
+    !state.rules.challengeWild4 &&
     card.value === 'wild4' &&
     state.activeColor !== null &&
     player.hand.some((entry) => entry.color === state.activeColor)
+  );
+}
+
+/**
+ * A Wild Draw Four opened on a free turn may be challenged. One played to
+ * stack on a draw is an escape, not a claim about the hand, and All Wild has
+ * no colors to bluff about.
+ */
+export function isChallengeableWild4Play(state: GameState): boolean {
+  return (
+    state.rules.challengeWild4 &&
+    state.rules.gameMode !== 'all_wild' &&
+    state.pendingDraw === 0 &&
+    state.activeColor !== null
+  );
+}
+
+/** Only the player the Draw Four is aimed at may challenge, before responding. */
+export function canChallengeWild4(
+  state: GameState,
+  playerIndex: number,
+): boolean {
+  const player = state.players[playerIndex];
+  return (
+    !!player &&
+    !player.eliminated &&
+    !state.winnerId &&
+    !!state.pendingChallenge &&
+    state.pendingChallenge.playerId === player.id &&
+    state.currentPlayerIndex === playerIndex &&
+    state.pendingDrawType === 'wild4' &&
+    state.pendingDraw > 0
   );
 }
 

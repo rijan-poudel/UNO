@@ -58,7 +58,9 @@ export function parseSavedRound(raw: string | null): GameState | null {
           typeof player.isBot !== 'boolean' ||
           typeof player.saidUno !== 'boolean' ||
           !Array.isArray(player.hand) ||
-          (player.hand.length === 0 && player.eliminated !== true) ||
+          (player.hand.length === 0 &&
+            player.eliminated !== true &&
+            game.pendingChallenge?.offenderId !== player.id) ||
           (player.eliminated !== undefined &&
             typeof player.eliminated !== 'boolean'),
       )
@@ -112,6 +114,21 @@ export function parseSavedRound(raw: string | null): GameState | null {
         game.pendingDraw !== 0)
     )
       return null;
+    // A recoverable challenge still points at its victim and an open Draw Four.
+    const challenge = game.pendingChallenge;
+    if (
+      challenge &&
+      (challenge.playerId !== players[game.currentPlayerIndex].id ||
+        challenge.offenderId === challenge.playerId ||
+        !players.some((player) => player.id === challenge.offenderId) ||
+        !STANDARD_COLORS.includes(challenge.color) ||
+        !rules.challengeWild4 ||
+        rules.gameMode === 'all_wild' ||
+        top.value !== 'wild4' ||
+        game.pendingDraw !== 4 ||
+        game.pendingDrawType !== 'wild4')
+    )
+      return null;
 
     // Transient presentation and an expired wall clock must not replay on return.
     const roundId =
@@ -138,6 +155,15 @@ export function parseSavedRound(raw: string | null): GameState | null {
         ? {
             pendingRoulette: {
               playerId: game.pendingRoulette.playerId,
+            },
+          }
+        : {}),
+      ...(challenge
+        ? {
+            pendingChallenge: {
+              playerId: challenge.playerId,
+              offenderId: challenge.offenderId,
+              color: challenge.color,
             },
           }
         : {}),

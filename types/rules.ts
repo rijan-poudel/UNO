@@ -40,6 +40,15 @@ export interface GameRules {
    */
   allowWild4OnDraw2: boolean;
 
+  // ── Wild Draw Four challenge ─────────────────────────────────────────────
+  /**
+   * If true, a Wild Draw Four may be played while holding the active color as a
+   * bluff. Before responding, the next player may challenge it: a caught bluff
+   * makes the offender draw four, a wrong challenge costs the challenger six.
+   * Either way the challenger loses their turn.
+   */
+  challengeWild4: boolean;
+
   // ── Double-play ──────────────────────────────────────────────────────────
   /**
    * If true, a player may play two number cards in the same turn if they share
@@ -145,6 +154,7 @@ export const defaultRules: GameRules = {
   stackDraw2: false,
   stackWild4: false,
   allowWild4OnDraw2: false,
+  challengeWild4: false,
   allowDoublePlaySameNumber: false,
   allowDoublePlayExactMatchOnly: false,
   allowJumpIn: false,

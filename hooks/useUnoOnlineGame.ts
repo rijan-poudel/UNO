@@ -31,7 +31,7 @@ import {
 } from '../lib/emotes';
 import { toast } from 'sonner';
 import { getProfileIdForRules } from '../lib/customRuleProfiles';
-import { getPlayableCards } from '../lib/gameRules';
+import { canChallengeWild4, getPlayableCards } from '../lib/gameRules';
 import { describeGameAction } from '../lib/gameActivity';
 import { toPresentationGame } from '../lib/gameView';
 import { getPlayerName, subscribePlayerName } from '../lib/playerNames';
@@ -1551,6 +1551,11 @@ export function useUnoOnlineGame() {
     void sendAction({ type: 'draw' });
   }, [sendAction]);
 
+  const challengeWild4 = useCallback(() => {
+    if (!game || !canChallengeWild4(game, localPlayerIndex)) return;
+    void sendAction({ type: 'challengeWild4' });
+  }, [game, localPlayerIndex, sendAction]);
+
   const pass = useCallback(() => {
     if (
       !isLocalTurn ||
@@ -1633,9 +1638,14 @@ export function useUnoOnlineGame() {
     playableCardIds,
     canPass,
     hasPendingStackOption,
+    canChallenge:
+      !!game && !!localPlayer && !localPlayer.isBot
+        ? canChallengeWild4(game, localPlayerIndex)
+        : false,
     selectCard,
     confirmWildColor,
     cancelWild,
+    challengeWild4,
     drawCard,
     pass,
     sayUno,
