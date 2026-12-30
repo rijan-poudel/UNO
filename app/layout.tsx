@@ -8,6 +8,7 @@ import "./home.css";
 import "./club.css";
 import "./settings.css";
 import { SITE_DESCRIPTION, SITE_TAGLINE, SITE_URL } from "./site";
+import NativeShell from "../components/NativeShell";
 
 const bodyFont = Outfit({
   variable: "--font-body",
@@ -69,6 +70,8 @@ const structuredData = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   themeColor: "#154ab8",
 };
@@ -90,6 +93,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${bodyFont.variable} ${cardFont.variable}`}>
+        <NativeShell />
         {children}
         <Toaster
           position="bottom-right"

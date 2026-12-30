@@ -512,8 +512,9 @@ export function useGamePresentation(
         `${game.turnCount}:${JSON.stringify(action)}`,
       );
       if (game.winnerId && !before.winnerId) {
-        playTableChime(game.winnerId === localPlayerId ? "win" : "lose");
-        if (game.winnerId === localPlayerId) triggerHaptic("win");
+        const won = game.winnerId === localPlayerId;
+        playTableChime(won ? "win" : "lose");
+        triggerHaptic(won ? "win" : "lose");
       } else if (action.type === "play" && action.declaredUno) {
         playTableChime("uno");
         triggerHaptic("uno");
@@ -521,11 +522,15 @@ export function useGamePresentation(
         const sound = ACTION_SOUNDS[action.card.value];
         playTableChime(sound ?? "cardPlay");
         if (action.playerId === localPlayerId || action.flipped)
-          triggerHaptic(sound || action.flipped ? "impact" : "play");
+          triggerHaptic(
+            sound === "draw2" || sound === "wild4" || action.flipped
+              ? "heavy"
+              : "play",
+          );
       } else if (action.type === "draw") {
         playTableChime("draw");
         if (action.playerId === localPlayerId && action.count > 1)
-          triggerHaptic("impact");
+          triggerHaptic("heavy");
       } else if (action.type === "declareUno") {
         playTableChime("uno");
         triggerHaptic("uno");

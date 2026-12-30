@@ -19,6 +19,7 @@ import {
 import { canReleaseCard } from "../lib/cardGesture";
 import { readCardPose } from "../lib/cardPose";
 import { CARD_MOTION_EASE, getCardFlight } from "../lib/cardMotion";
+import { triggerHaptic } from "../lib/haptics";
 
 interface Props {
   card: Card;
@@ -202,6 +203,7 @@ export default function HandCard({
         )
           return;
         primeTableAudioFromUserGesture();
+        triggerHaptic("light");
         suppressClick.current = false;
         ghost.current?.remove();
         ghost.current = null;

@@ -13,6 +13,9 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     ".delta/**",
+    // Generated Capacitor shells contain copied web bundles and native code.
+    "android/**",
+    "ios/**",
   ]),
 ]);
 
