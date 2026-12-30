@@ -21,6 +21,11 @@
     "check:audio": "tsx scripts/check-audio.ts"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.3",
+    "@capacitor/status-bar": "^8.0.6",
     "lucide-react": "^1.7.0",
     "next": "16.5.0",
     "react": "19.2.3",
@@ -32,6 +37,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^22.20.8",
