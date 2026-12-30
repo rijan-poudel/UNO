@@ -25,7 +25,15 @@ npm run mobile:build
 
 1. Runs `next build` with `CAPACITOR_BUILD=1`, `NEXT_PUBLIC_SOCKET_URL=https://uno-411x.onrender.com`, and `NEXT_PUBLIC_SITE_URL=https://uno-wheat-ten.vercel.app`.
 2. Runs `npx cap sync` to copy `out/` into both native shells and refresh plugin registrations.
-3. Verifies `out/index.html` keeps `viewport-fit=cover` and that both generated Capacitor configs have no remote `server.url`.
+3. Runs `npm run check:mobile` (see below) and verifies `out/index.html` keeps `viewport-fit=cover`.
+
+Run the static shell audit on its own at any time:
+
+```bash
+npm run check:mobile
+```
+
+It checks the Capacitor config, offline socket/origin policy, Android manifest/values/icons (including duplicate resource detection), iOS assets/plist/Package.swift, and synced artifacts when present. It needs no Java or Xcode.
 
 Override staging endpoints when needed:
 
@@ -72,7 +80,7 @@ Re-run `npm run mobile:build` after every web change before rebuilding a native 
 - **Haptics**: light tap on card select, medium on normal card play, heavy on Draw Two / Wild Draw Four / UNO, notification success on win and error on loss. Haptics respect reduced motion.
 - **Touch**: fast card taps do not select page text or show a callout; drag-to-play still works; input fields still allow text selection; no rubber-band scroll on the arena.
 - **Orientation**: rotate during a game; the phone-portrait handoff prompt appears on small portrait screens and the game survives landscape ↔ portrait.
-- **Android back**: closes an open dialog or popover first, otherwise exits the app.
+- **Android back**: closes an open dialog or popover first, then cancels in-game card targeting/inspection, and otherwise exits the app.
 
 ## Android Release Bundle (`.aab`)
 
@@ -168,4 +176,4 @@ The mobile bundle is fully offline for solo play: there is no `server.url`, and 
 Native icons and splash images were generated from `app/icon.svg` / `public/icons/icon-512.png` at brand blue `#154ab8`:
 
 - iOS: opaque 1024×1024 `AppIcon-512@2x.png`, 2732×2732 splash set in `ios/App/App/Assets.xcassets`
-- Android: legacy, round, and adaptive foreground launcher icons for `mdpi`–`xxxhdpi`, plus density-specific portrait/landscape splash drawables in `android/app/src/main/res`
+- Android: legacy, round, and adaptive foreground launcher icons for `mdpi`–`xxxhdpi`, plus Android 13+ themed monochrome layers (`mipmap-anydpi-v33`) and density-specific portrait/landscape splash drawables in `android/app/src/main/res`

@@ -33,6 +33,7 @@ npm run lint
 npm run check:types
 npm run check:game
 npm run check:audio
+npm run check:mobile
 npm run test:unit
 npm run build
 ```
@@ -51,6 +52,7 @@ npm run test:e2e
 ## Documentation
 
 - [Deployment, Environment & Project Map](docs/DEPLOYMENT.md)
+- [Mobile Release Guide](MOBILE_RELEASE.md)
 - [Engineering Architecture](docs/ARCHITECTURE.md)
 - [Product Case Study](docs/CASE_STUDY.md)
 - [Repository Audit & PR Triage](docs/AUDIT.md)

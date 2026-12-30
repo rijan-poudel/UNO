@@ -35,6 +35,7 @@ function run(label, name, args) {
 
 run('Static export', 'next', ['build']);
 run('Capacitor sync', 'cap', ['sync']);
+run('Mobile shell checks', 'tsx', ['scripts/check-mobile.ts']);
 
 const html = readFileSync('out/index.html', 'utf8');
 if (!html.includes('viewport-fit=cover')) {

@@ -609,7 +609,10 @@ input[type="range"] {
 @media (max-height: 460px) {
   .settings-modal,
   .winner-modal {
-    max-height: calc(100dvh - 24px);
+    max-height: calc(
+      100dvh - 24px - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    );
   }
   .settings-modal > .modal-content,
   .winner-modal .modal-content {

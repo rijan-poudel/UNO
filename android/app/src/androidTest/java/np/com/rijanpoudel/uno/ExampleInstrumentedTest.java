@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package np.com.rijanpoudel.uno;
 
 import static org.junit.Assert.*;
 
@@ -9,7 +9,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * Instrumented test, which will execute on an Android device.
+ * Instrumented smoke test: confirms the shell is installed under the app id
+ * declared in build.gradle.
  *
  * @see <a href="http://d.android.com/tools/testing">Testing documentation</a>
  */
@@ -17,10 +18,8 @@ import org.junit.runner.RunWith;
 public class ExampleInstrumentedTest {
 
     @Test
-    public void useAppContext() throws Exception {
-        // Context of the app under test.
+    public void useAppContext() {
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-
-        assertEquals("com.getcapacitor.app", appContext.getPackageName());
+        assertEquals("np.com.rijanpoudel.uno", appContext.getPackageName());
     }
 }

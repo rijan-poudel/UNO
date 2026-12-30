@@ -469,6 +469,7 @@ export default function GameBoard({
           event.preventDefault();
           setTargetChoice(null);
         }
+        if (inspectedId) event.preventDefault();
         setInspectedId(null);
         return;
       }
@@ -525,6 +526,7 @@ export default function GameBoard({
     canSayUno,
     drawnThisTurn,
     game,
+    inspectedId,
     isLocalTurn,
     localPlayerIndex,
     online,

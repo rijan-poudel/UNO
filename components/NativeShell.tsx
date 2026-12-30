@@ -23,7 +23,17 @@ function closeTopLayer(): boolean {
     // Older WebViews can fail to close a popover; the back press still stops here.
   }
   return Boolean(popover);
-  return false;
+}
+
+// Let in-app Escape handlers close targeting/inspection before the app exits.
+function closeInAppSelection(): boolean {
+  const escape = new KeyboardEvent("keydown", {
+    key: "Escape",
+    bubbles: true,
+    cancelable: true,
+  });
+  document.dispatchEvent(escape);
+  return escape.defaultPrevented;
 }
 
 export default function NativeShell() {
@@ -70,7 +80,7 @@ export default function NativeShell() {
 
     if (Capacitor.getPlatform() === "android") {
       void App.addListener("backButton", () => {
-        if (closeTopLayer()) return;
+        if (closeTopLayer() || closeInAppSelection()) return;
         void App.exitApp();
       }).then((handle) => {
         if (cancelled) void handle.remove();

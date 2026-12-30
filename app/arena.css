@@ -183,7 +183,7 @@
 .game-page > .reconnect-banner,
 .game-page > .game-error {
   position: fixed;
-  top: 64px;
+  top: calc(64px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 95;
@@ -191,7 +191,13 @@
   align-items: center;
   gap: 10px;
   width: auto;
-  max-width: min(440px, calc(100vw - 24px));
+  max-width: min(
+    440px,
+    calc(
+      100vw - 24px - env(safe-area-inset-left, 0px) -
+        env(safe-area-inset-right, 0px)
+    )
+  );
   margin: 0;
   padding: 9px 14px;
   border: 0;
@@ -1067,7 +1073,8 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  padding: 28px;
+  padding: 28px max(28px, env(safe-area-inset-right, 0px)) 28px
+    max(28px, env(safe-area-inset-left, 0px));
   gap: 18px;
   text-align: center;
   background: transparent;
@@ -1116,8 +1123,17 @@
 }
 @media (orientation: landscape) and (max-height: 460px) {
   .game-menu-modal {
-    width: min(720px, calc(100vw - 24px));
-    max-height: calc(100dvh - 24px);
+    width: min(
+      720px,
+      calc(
+        100vw - 24px - env(safe-area-inset-left, 0px) -
+          env(safe-area-inset-right, 0px)
+      )
+    );
+    max-height: calc(
+      100dvh - 24px - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    );
   }
   .game-menu-modal .modal-content {
     padding: 12px;
@@ -1147,8 +1163,17 @@
     font-size: 12px;
   }
   .color-picker-modal {
-    width: min(680px, calc(100vw - 32px));
-    max-height: calc(100dvh - 24px);
+    width: min(
+      680px,
+      calc(
+        100vw - 32px - env(safe-area-inset-left, 0px) -
+          env(safe-area-inset-right, 0px)
+      )
+    );
+    max-height: calc(
+      100dvh - 24px - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    );
   }
   .color-picker-modal .modal-content {
     padding: 16px;
@@ -1923,7 +1948,10 @@
     padding: 10px;
   }
   .card-play-dialog {
-    max-height: calc(100dvh - 24px);
+    max-height: calc(
+      100dvh - 24px - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    );
   }
   .card-play-dialog .modal-content {
     padding: 16px;

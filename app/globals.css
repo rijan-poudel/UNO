@@ -512,8 +512,21 @@ input[type="range"] {
   border-radius: 16px;
   background: var(--ui-surface);
   color: var(--ui-text);
-  width: min(560px, calc(100vw - 32px));
-  max-height: min(85dvh, 850px);
+  width: min(
+    560px,
+    calc(
+      100vw - 32px - env(safe-area-inset-left, 0px) -
+        env(safe-area-inset-right, 0px)
+    )
+  );
+  max-height: min(
+    85dvh,
+    850px,
+    calc(
+      100dvh - 24px - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    )
+  );
   overflow-y: auto;
   overscroll-behavior: contain;
   box-shadow: var(--ui-shadow);
