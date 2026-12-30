@@ -173,7 +173,19 @@ export interface DismissFriendInvitePayload {
   inviteId: string;
 }
 
-export type QuickEmoteId = "nice" | "uno" | "oof" | "hurry" | "oops" | "gg";
+export type QuickEmoteId =
+  | "nice"
+  | "uno"
+  | "oof"
+  | "hurry"
+  | "oops"
+  | "gg"
+  | "sevenCrore"
+  | "emotional"
+  | "unoReverse"
+  | "rip"
+  | "fire"
+  | "clown";
 
 export interface RoomEmoteEvent {
   roomId: string;

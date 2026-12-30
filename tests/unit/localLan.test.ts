@@ -87,6 +87,21 @@ describe("localLanProtocol", () => {
         JSON.stringify({ type: "lan:pong", sentAt: 5 }),
       ),
     ).toEqual({ type: "lan:pong", sentAt: 5 });
+    expect(
+      parseLocalLanClientMessage(
+        JSON.stringify({
+          type: "lan:emote",
+          requestId: "r2",
+          roomId: "ABC234",
+          emote: "sevenCrore",
+        }),
+      ),
+    ).toEqual({
+      type: "lan:emote",
+      requestId: "r2",
+      roomId: "ABC234",
+      emote: "sevenCrore",
+    });
   });
 });
 

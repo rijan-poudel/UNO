@@ -26,10 +26,14 @@ import type { PlayOptions } from '../lib/gameActions';
 import {
   getEmotesMuted,
   getQuickEmoteLabel,
+  getQuickEmoteMeta,
   getServerEmotesMuted,
+  isHypeEmote,
   setEmotesMuted,
   subscribeEmotesMuted,
 } from '../lib/emotes';
+import { playReactionFeedback } from '../lib/reactionSound';
+import type { BurstEvent } from '../components/ReactionBurst';
 import { describeGameAction } from '../lib/gameActivity';
 import { getPlayerAvatar } from '../lib/playerAvatars';
 import { getPlayerName } from '../lib/playerNames';
@@ -142,6 +146,8 @@ export function useUnoLocalLanGame() {
   const [activeEmotes, setActiveEmotes] = useState<Record<string, SeatEmote>>(
     {},
   );
+  const [latestBurst, setLatestBurst] = useState<BurstEvent | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     roleRef.current = role;
@@ -153,12 +159,15 @@ export function useUnoLocalLanGame() {
 
   const showEmote = useCallback((event: RoomEmoteEvent) => {
     if (emotesMutedRef.current) return;
+    const meta = getQuickEmoteMeta(event.emote);
+    const key = `${event.playerId}-${event.sentAt}`;
     const seatEmote: SeatEmote = {
-      id: `${event.playerId}-${event.sentAt}`,
+      id: key,
       emote: event.emote,
       label: getQuickEmoteLabel(event.emote),
       playerName: event.playerName,
     };
+    playReactionFeedback(event.emote);
     setActiveEmotes((prev) => ({ ...prev, [event.playerId]: seatEmote }));
     const existingTimer = emoteTimersRef.current.get(event.playerId);
     if (existingTimer) window.clearTimeout(existingTimer);
@@ -170,8 +179,23 @@ export function useUnoLocalLanGame() {
         delete next[event.playerId];
         return next;
       });
-    }, 2600);
+    }, meta.durationMs + 400);
     emoteTimersRef.current.set(event.playerId, timer);
+
+    if (isHypeEmote(event.emote)) {
+      if (burstTimerRef.current !== null) {
+        window.clearTimeout(burstTimerRef.current);
+      }
+      setLatestBurst({
+        id: key,
+        emote: event.emote,
+        playerName: event.playerName,
+      });
+      burstTimerRef.current = window.setTimeout(() => {
+        burstTimerRef.current = null;
+        setLatestBurst((current) => (current?.id === key ? null : current));
+      }, meta.durationMs);
+    }
   }, []);
 
   const appendLogFromSnapshot = useCallback((nextRoom: RoomSnapshot) => {
@@ -1138,7 +1162,12 @@ export function useUnoLocalLanGame() {
         window.clearTimeout(timer);
       }
       emoteTimersRef.current.clear();
+      if (burstTimerRef.current !== null) {
+        window.clearTimeout(burstTimerRef.current);
+        burstTimerRef.current = null;
+      }
       setActiveEmotes({});
+      setLatestBurst(null);
     }
   }, [emotesMuted]);
 
@@ -1220,6 +1249,7 @@ export function useUnoLocalLanGame() {
     connected,
     serverStatus: connected ? ('ready' as const) : ('idle' as const),
     activeEmotes,
+    latestBurst,
     emotesMuted,
     toggleEmotesMuted,
     sendEmote,

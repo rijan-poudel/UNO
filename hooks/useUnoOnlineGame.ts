@@ -25,10 +25,14 @@ import type {
 import {
   getEmotesMuted,
   getQuickEmoteLabel,
+  getQuickEmoteMeta,
   getServerEmotesMuted,
+  isHypeEmote,
   setEmotesMuted,
   subscribeEmotesMuted,
 } from '../lib/emotes';
+import { playReactionFeedback } from '../lib/reactionSound';
+import type { BurstEvent } from '../components/ReactionBurst';
 import { toast } from 'sonner';
 import { getProfileIdForRules } from '../lib/customRuleProfiles';
 import { canChallengeWild4, getPlayableCards } from '../lib/gameRules';
@@ -186,6 +190,8 @@ export function useUnoOnlineGame() {
   const [activeEmotes, setActiveEmotes] = useState<Record<string, SeatEmote>>(
     {},
   );
+  const [latestBurst, setLatestBurst] = useState<BurstEvent | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
   const emoteTimersRef = useRef<Map<string, number>>(new Map());
   const autoPassTimerRef = useRef<number | null>(null);
   const discardStaleMembership = useCallback(
@@ -621,7 +627,9 @@ export function useUnoOnlineGame() {
 
     socket.on('room:emote', (payload?: RoomEmoteEvent) => {
       if (!payload || emotesMutedRef.current) return;
+      const meta = getQuickEmoteMeta(payload.emote);
       const emoteKey = `${payload.playerId}:${payload.sentAt}`;
+      playReactionFeedback(payload.emote);
       const existingTimer = emoteTimers.get(payload.playerId);
       if (existingTimer !== undefined) window.clearTimeout(existingTimer);
       setActiveEmotes((prev) => ({
@@ -641,8 +649,25 @@ export function useUnoOnlineGame() {
           delete next[payload.playerId];
           return next;
         });
-      }, 3200);
+      }, meta.durationMs + 500);
       emoteTimers.set(payload.playerId, timer);
+
+      if (isHypeEmote(payload.emote)) {
+        if (burstTimerRef.current !== null) {
+          window.clearTimeout(burstTimerRef.current);
+        }
+        setLatestBurst({
+          id: emoteKey,
+          emote: payload.emote,
+          playerName: payload.playerName,
+        });
+        burstTimerRef.current = window.setTimeout(() => {
+          burstTimerRef.current = null;
+          setLatestBurst((current) =>
+            current?.id === emoteKey ? null : current,
+          );
+        }, meta.durationMs);
+      }
     });
 
     return () => {
@@ -1598,7 +1623,12 @@ export function useUnoOnlineGame() {
         window.clearTimeout(timer);
       }
       emoteTimersRef.current.clear();
+      if (burstTimerRef.current !== null) {
+        window.clearTimeout(burstTimerRef.current);
+        burstTimerRef.current = null;
+      }
       setActiveEmotes({});
+      setLatestBurst(null);
     }
   }, [emotesMuted]);
 
@@ -1662,6 +1692,7 @@ export function useUnoOnlineGame() {
     wakeAttempt: state.wakeAttempt,
     retryConnection,
     activeEmotes,
+    latestBurst,
     emotesMuted,
     toggleEmotesMuted,
     sendEmote,

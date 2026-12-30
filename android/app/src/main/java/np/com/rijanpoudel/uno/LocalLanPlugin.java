@@ -1,10 +1,12 @@
 package np.com.rijanpoudel.uno;
 
 import android.content.Context;
+import android.content.Intent;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowManager;
 import com.getcapacitor.JSArray;
@@ -338,6 +340,33 @@ public class LocalLanPlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    @PluginMethod
+    public void openHotspotSettings(PluginCall call) {
+        if (getActivity() == null) {
+            call.resolve();
+            return;
+        }
+        try {
+            Intent tether = new Intent();
+            tether.setClassName("com.android.settings", "com.android.settings.TetherSettings");
+            tether.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().startActivity(tether);
+        } catch (Exception first) {
+            try {
+                Intent wireless = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+                wireless.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getActivity().startActivity(wireless);
+            } catch (Exception second) {
+                try {
+                    Intent general = new Intent(Settings.ACTION_SETTINGS);
+                    general.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getActivity().startActivity(general);
+                } catch (Exception ignored) {}
+            }
+        }
+        call.resolve();
     }
 
     // ── Plugin Methods: Discovery ──────────────────────────────────────────────

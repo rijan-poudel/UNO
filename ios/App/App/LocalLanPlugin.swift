@@ -19,6 +19,7 @@ public class LocalLanPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "disconnectClient", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getLocalAddresses", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setKeepAwake", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openHotspotSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startDiscovery", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopDiscovery", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "connectClient", returnType: CAPPluginReturnPromise),
@@ -279,6 +280,15 @@ public class LocalLanPlugin: CAPPlugin, CAPBridgedPlugin {
         let enabled = call.getBool("enabled") ?? false
         DispatchQueue.main.async {
             UIApplication.shared.isIdleTimerDisabled = enabled
+            call.resolve()
+        }
+    }
+
+    @objc public func openHotspotSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
             call.resolve()
         }
     }

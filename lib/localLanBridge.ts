@@ -26,6 +26,7 @@ export interface LocalLanNativePlugin {
   disconnectClient(options: { clientId: string }): Promise<void>;
   getLocalAddresses(): Promise<{ addresses: LocalLanAddress[] }>;
   setKeepAwake(options: { enabled: boolean }): Promise<void>;
+  openHotspotSettings(): Promise<void>;
   startDiscovery(): Promise<void>;
   stopDiscovery(): Promise<void>;
   connectClient(options: { host: string; port: number }): Promise<void>;

@@ -72,6 +72,12 @@
   flex: 1;
 }
 
+.lan-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .lan-pill {
   display: inline-flex;
   align-items: center;

@@ -27,8 +27,9 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getQuickEmoteMeta, QUICK_EMOTES } from "../lib/emotes";
+import { getQuickEmoteMeta, HYPE_EMOTES, STANDARD_EMOTES } from "../lib/emotes";
 import ReactionEmblem from "./ReactionEmblem";
+import ReactionBurst from "./ReactionBurst";
 import type { useUnoGame } from "../hooks/useUnoGame";
 import type { useUnoOnlineGame } from "../hooks/useUnoOnlineGame";
 import type { useUnoLocalLanGame } from "../hooks/useUnoLocalLanGame";
@@ -818,8 +819,36 @@ export default function GameBoard({
                       <i />
                     </span>
                   </div>
+                  <div className="emote-tray-section">Hype bursts</div>
                   <div className="emote-grid">
-                    {QUICK_EMOTES.map((item) => (
+                    {HYPE_EMOTES.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="emote-chip is-hype"
+                        data-emote={item.id}
+                        disabled={!online.connected}
+                        style={
+                          {
+                            "--emote-bg": item.bg,
+                            "--emote-fg": item.fg,
+                          } as CSSProperties
+                        }
+                        onClick={() => {
+                          setEmoteOpen(false);
+                          void online.sendEmote(item.id);
+                        }}
+                      >
+                        <span className="emote-chip-shape" aria-hidden="true">
+                          <ReactionEmblem kind={item.id} size={15} />
+                        </span>
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="emote-tray-section">Quick</div>
+                  <div className="emote-grid">
+                    {STANDARD_EMOTES.map((item) => (
                       <button
                         key={item.id}
                         type="button"
@@ -1478,6 +1507,7 @@ export default function GameBoard({
           inGame={true}
         />
       )}
+      <ReactionBurst burst={online?.latestBurst ?? null} />
       {winner && !exit && (
         <Modal
           title={winnerModalTitle}

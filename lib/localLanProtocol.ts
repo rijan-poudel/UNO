@@ -7,6 +7,7 @@ import type {
   RoomSnapshot,
 } from '../types/multiplayer';
 import { isRoomCode } from './roomCodes';
+import { QUICK_EMOTES } from './emotes';
 
 export const LOCAL_LAN_DEFAULT_PORT = 8787;
 export const LOCAL_LAN_SERVICE_TYPE = '_uno-local._tcp.';
@@ -119,14 +120,9 @@ export type LocalLanServerMessage =
       sentAt: number;
     };
 
-export const LOCAL_LAN_VALID_EMOTES = new Set<QuickEmoteId>([
-  'nice',
-  'uno',
-  'oof',
-  'hurry',
-  'oops',
-  'gg',
-]);
+export const LOCAL_LAN_VALID_EMOTES = new Set<QuickEmoteId>(
+  QUICK_EMOTES.map((item) => item.id),
+);
 
 export function sanitizeLanPlayerName(raw: unknown): string {
   const cleaned =

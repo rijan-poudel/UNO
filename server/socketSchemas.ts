@@ -129,6 +129,12 @@ export const quickEmoteSchema = z.enum([
   'hurry',
   'oops',
   'gg',
+  'sevenCrore',
+  'emotional',
+  'unoReverse',
+  'rip',
+  'fire',
+  'clown',
 ]);
 
 export const roomEmoteSchema = z.object({

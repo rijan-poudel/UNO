@@ -9,7 +9,9 @@ import {
   Copy,
   Plus,
   RefreshCw,
+  Settings,
   SlidersHorizontal,
+  Sparkles,
   Wifi,
   X,
 } from "lucide-react";
@@ -24,10 +26,13 @@ import {
 import type { LocalLanRole } from "../hooks/useUnoLocalLanGame";
 import { getRuleSetLabel } from "../lib/customRuleProfiles";
 import { getTableMood } from "../lib/rulePresets";
+import { getLocalLanPlugin } from "../lib/localLanBridge";
+import { playReactionFeedback } from "../lib/reactionSound";
 import SetupShell from "./SetupShell";
 import { CountBadge, SetupIntro } from "./ui/PageChrome";
 import PlayerAvatar from "./PlayerAvatar";
 import LocalLanQr from "./LocalLanQr";
+import ReactionBurst, { type BurstEvent } from "./ReactionBurst";
 
 interface Props {
   rules: Partial<GameRules>;
@@ -68,6 +73,22 @@ export default function LocalLanLobby(props: Props) {
   const [address, setAddress] = useState("");
   const [selectedHost, setSelectedHost] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [previewBurst, setPreviewBurst] = useState<BurstEvent | null>(null);
+
+  const triggerPreview = () => {
+    const id = `preview-${Date.now()}`;
+    playReactionFeedback("sevenCrore");
+    setPreviewBurst({ id, emote: "sevenCrore", playerName: "7 CRORE" });
+    window.setTimeout(() => {
+      setPreviewBurst((current) => (current?.id === id ? null : current));
+    }, 2500);
+  };
+
+  const openHotspot = () => {
+    const plugin = getLocalLanPlugin();
+    if (!plugin) return;
+    void plugin.openHotspotSettings().catch(() => {});
+  };
 
   const activeHost =
     selectedHost &&
@@ -194,6 +215,14 @@ export default function LocalLanLobby(props: Props) {
                     {copied ? <Check size={16} /> : <Copy size={16} />}
                     {copied ? "Copied" : "Copy address"}
                   </button>
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    onClick={triggerPreview}
+                  >
+                    <Sparkles size={15} aria-hidden="true" />
+                    Test 7 CRORE!
+                  </button>
                 </div>
               </div>
             </section>
@@ -268,6 +297,7 @@ export default function LocalLanLobby(props: Props) {
             </p>
           )}
         </div>
+        <ReactionBurst burst={previewBurst} />
       </SetupShell>
     );
   }
@@ -307,6 +337,24 @@ export default function LocalLanLobby(props: Props) {
             {busy ? "Starting local table…" : "Host table"}
             <ArrowRight size={18} aria-hidden="true" />
           </button>
+          <div className="lan-share-actions">
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={openHotspot}
+            >
+              <Settings size={15} aria-hidden="true" />
+              Hotspot settings
+            </button>
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={triggerPreview}
+            >
+              <Sparkles size={15} aria-hidden="true" />
+              Preview 7 CRORE!
+            </button>
+          </div>
         </section>
 
         <section className="lan-card">
@@ -399,6 +447,7 @@ export default function LocalLanLobby(props: Props) {
           </p>
         )}
       </div>
+      <ReactionBurst burst={previewBurst} />
     </SetupShell>
   );
 }
