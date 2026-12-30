@@ -6,7 +6,7 @@ UNO ships as two Capacitor 8 shells (Android and iOS) around a fully offline Nex
 - **App name**: UNO
 - **Web assets**: `out/` copied into `android/app/src/main/assets/public` and `ios/App/App/public` by `npx cap sync`
 - **Production socket**: `https://uno-411x.onrender.com` (baked into release bundles; override with `NEXT_PUBLIC_SOCKET_URL` for staging)
-- **Native plugins**: `@capacitor/app`, `@capacitor/haptics`, `@capacitor/splash-screen`, `@capacitor/status-bar`
+- **Native plugins**: `@capacitor/app`, `@capacitor/haptics`, `@capacitor/splash-screen`, `@capacitor/status-bar`, plus app-local `LocalLan` (`LocalLanPlugin.java` / `LocalLanPlugin.swift`) for offline Wi-Fi / hotspot multiplayer
 
 ## Prerequisites
 
@@ -76,6 +76,10 @@ Re-run `npm run mobile:build` after every web change before rebuilding a native 
 - Cold launch shows the blue `#154ab8` splash and never flashes white.
 - Status bar overlays the blue stage with light icons; notch and home indicator do not clip the home screen, setup screens, arena header, or hand.
 - **Airplane mode**: local play with bots, rules setup, audio, settings, and saved games all work with no network.
+- **Offline hotspot / LAN multiplayer (app-only)**: turn on one phone's hotspot (no mobile data needed) or join the same Wi-Fi. Open **Offline hotspot (no internet)** on the Home screen:
+  - Host phone taps **Host table**, displaying a local IP:port (with a switcher if multiple hotspot/Wi-Fi interfaces are active), room code, and offline QR code. The host screen stays awake while hosting so power saving does not drop the hotspot.
+  - Joining phones (Android or iPhone) scan the host QR code with the **normal Camera app** (`uno-lan://` deep link auto-joins UNO), tap the auto-discovered table under **Nearby tables**, or type the host IP:port (e.g. `192.168.43.1:8787`).
+  - Opponent hands remain redacted on the wire; rules, bots, emotes, challenges, and rematches all run directly on the host phone.
 - **Online play**: create/join a room reaches the production socket and connects (see server origin update below).
 - **Haptics**: light tap on card select, medium on normal card play, heavy on Draw Two / Wild Draw Four / UNO, notification success on win and error on loss. Haptics respect reduced motion.
 - **Touch**: fast card taps do not select page text or show a callout; drag-to-play still works; input fields still allow text selection; no rubber-band scroll on the arena.
@@ -140,9 +144,18 @@ Re-run `npm run mobile:build` after every web change before rebuilding a native 
 
 6. Upload `android/app/build/outputs/bundle/release/app-release.aab` to Google Play Console (internal testing first, then production). Alternatively use **Build → Generate Signed App Bundle / APK** in Android Studio.
 
-Current manifest audit: `android/app/src/main/AndroidManifest.xml` requests only `INTERNET`; `VIBRATE` is merged from the Haptics plugin. The app is `singleTask` with launch theme `AppTheme.NoActionBarLaunch` using `@color/splash_background` (`#154AB8`). No cleartext traffic is allowed or needed.
+Current manifest audit: `android/app/src/main/AndroidManifest.xml` requests `INTERNET`, `ACCESS_WIFI_STATE`, `ACCESS_NETWORK_STATE`, and `CHANGE_WIFI_MULTICAST_STATE` (all normal permissions, no runtime prompt) so the embedded `LocalLan` WebSocket relay and NSD discovery work offline; `VIBRATE` is merged from the Haptics plugin. The app is `singleTask` with launch theme `AppTheme.NoActionBarLaunch` using `@color/splash_background` (`#154AB8`). No cleartext traffic exception is needed because `LocalLan` uses native sockets directly.
 
-## iOS Archive & TestFlight
+## iOS Archive, Sideload & TestFlight
+
+### Build without a local Xcode install (GitHub Actions)
+
+1. Push this branch to GitHub.
+2. Open **Actions → Build iOS (IPA) → Run workflow** (`.github/workflows/ios-build.yml`, runs on `macos-15`).
+3. Download the `UNO-iOS-unsigned` artifact (`UNO-iOS-unsigned.ipa`).
+4. Sideload onto an iPhone using **AltStore**, **SideStore**, or **Sideloadly** with a free Apple ID (note: free Apple ID installs expire every 7 days until refreshed).
+
+### Build locally with Xcode (for TestFlight / App Store)
 
 1. Run `npm run mobile:build` so `ios/App/App/public` contains the latest export.
 2. Open `ios/App/App.xcodeproj`, select **Any iOS Device (arm64)**.
@@ -150,7 +163,7 @@ Current manifest audit: `android/app/src/main/AndroidManifest.xml` requests only
 4. **Product → Archive**. In the Organizer, validate the archive, then **Distribute App → App Store Connect → Upload**.
 5. In App Store Connect, attach the build to a TestFlight group, complete export compliance (the app already declares `ITSAppUsesNonExemptEncryption = false`), and submit for review once TestFlight testing passes.
 
-Current Info.plist audit: portrait and both landscape orientations are declared for iPhone (all four for iPad), `DisplayName` is `UNO`, `ITSAppUsesNonExemptEncryption` is `false`, and `UIViewControllerBasedStatusBarAppearance` is `true` so the StatusBar plugin can set light content. The launch storyboard uses the bundled blue splash image on `#154AB8`. No camera, photo library, or notification permissions are requested.
+Current Info.plist audit: portrait and both landscape orientations are declared for iPhone (all four for iPad), `DisplayName` is `UNO`, `ITSAppUsesNonExemptEncryption` is `false`, `UIViewControllerBasedStatusBarAppearance` is `true`, `NSLocalNetworkUsageDescription` explains offline Wi-Fi/hotspot play, and `NSBonjourServices` declares `_uno-local._tcp`. No ATS relaxation (`NSAppTransportSecurity`) is needed because `LocalLanPlugin.swift` uses Apple's native `Network.framework`. The launch storyboard uses the bundled blue splash image on `#154AB8`. No camera, photo library, or notification permissions are requested.
 
 ## Server Origin Updates
 

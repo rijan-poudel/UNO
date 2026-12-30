@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Wifi } from "lucide-react";
 import type { GameRules } from "../../types/rules";
 import { getTableMood, matchesPreset } from "../../lib/rulePresets";
 import {
@@ -32,6 +32,7 @@ interface Props {
   onQuickPlay: () => void;
   onJoin: () => void;
   onCreateRoom: () => void;
+  onLocalLan?: () => void;
   onRulesChange?: (rules: Partial<GameRules>) => void;
 }
 /** "1 card" or "2 cards": the resume line quotes a live hand. */
@@ -204,6 +205,16 @@ export default function HomeScreen(props: Props) {
               Join a room
             </button>
           </div>
+          {props.onLocalLan && (
+            <button
+              type="button"
+              className="launch-lan-btn"
+              onClick={props.onLocalLan}
+            >
+              <Wifi size={16} aria-hidden="true" />
+              Offline hotspot (no internet)
+            </button>
+          )}
         </section>
       </main>
     </div>

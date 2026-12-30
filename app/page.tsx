@@ -12,11 +12,13 @@ import type { GameRules } from "../types/rules";
 import { usePhonePortrait } from "../hooks/usePhonePortrait";
 import { useUnoGame } from "../hooks/useUnoGame";
 import { useUnoOnlineGame } from "../hooks/useUnoOnlineGame";
+import { useUnoLocalLanGame } from "../hooks/useUnoLocalLanGame";
 import { useAudioManager } from "../hooks/useAudioManager";
 import GameBoard from "../components/GameBoard";
 import GameSetup from "../components/GameSetup";
 import HomeScreen from "../components/home/HomeScreen";
 import OnlineLobby from "../components/OnlineLobby";
+import LocalLanLobby from "../components/LocalLanLobby";
 import AppHeader from "../components/AppHeader";
 import InvitationNotifications from "../components/InvitationNotifications";
 import ChoiceDialog from "../components/ChoiceDialog";
@@ -81,13 +83,13 @@ function getInitialTheme(): ThemeName {
 
 // ── Root ───────────────────────────────────────────────────────────────────────
 export default function Home() {
-  const [mode, setMode] = useState<"online" | "computer">(() =>
+  const [mode, setMode] = useState<"online" | "computer" | "lan">(() =>
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("room")
       ? "online"
       : "computer",
   );
-  const [view, setView] = useState<"home" | "computer" | "room">(() =>
+  const [view, setView] = useState<"home" | "computer" | "room" | "lan">(() =>
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("room")
       ? "room"
@@ -115,9 +117,12 @@ export default function Home() {
   );
 
   const phonePortrait = usePhonePortrait();
-  const local = useUnoGame(phonePortrait || mode === "online");
+  const local = useUnoGame(
+    phonePortrait || mode === "online" || mode === "lan",
+  );
   const online = useUnoOnlineGame();
-  const api = mode === "computer" ? local : online;
+  const lan = useUnoLocalLanGame();
+  const api = mode === "computer" ? local : mode === "lan" ? lan : online;
 
   useEffect(() => {
     if (!online.room || view !== "home") return;
@@ -127,6 +132,15 @@ export default function Home() {
     }, 0);
     return () => clearTimeout(timer);
   }, [online.room, view]);
+
+  useEffect(() => {
+    if (!lan.room || view !== "home") return;
+    const timer = setTimeout(() => {
+      setMode("lan");
+      setView("lan");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [lan.room, view]);
 
   // Derive gameContext directly from api.game to avoid setState-in-effect
   const gameContext = api.game !== null ? "game" : "lobby";
@@ -160,13 +174,26 @@ export default function Home() {
   }, [theme, mounted]);
 
   const editingRoom =
-    mode === "online" &&
-    !!online.room &&
-    !online.room.started &&
-    online.room.hostPlayerId === online.playerId;
-  const lobbyRules = online.room?.rules ?? rules;
+    (mode === "online" &&
+      !!online.room &&
+      !online.room.started &&
+      online.room.hostPlayerId === online.playerId) ||
+    (mode === "lan" &&
+      !!lan.room &&
+      !lan.room.started &&
+      lan.room.hostPlayerId === lan.playerId);
+  const lobbyRules =
+    mode === "lan" ? (lan.room?.rules ?? rules) : (online.room?.rules ?? rules);
   const changeRules = async (newRules: Partial<GameRules>) => {
     if (savingRules) return false;
+    if (mode === "lan" && editingRoom) {
+      if (!(await lan.updateRoomRules(newRules))) {
+        toast.error("Couldn’t save those local table rules.");
+        return false;
+      }
+      setRules(newRules);
+      return true;
+    }
     if (editingRoom) {
       setSavingRules(true);
       try {
@@ -269,11 +296,17 @@ export default function Home() {
       initialTab={settingsTab}
       rules={
         api.game?.rules ??
-        (online.room && mode === "online" ? lobbyRules : rules)
+        (mode === "lan" && lan.room
+          ? lobbyRules
+          : online.room && mode === "online"
+            ? lobbyRules
+            : rules)
       }
       editingRoom={editingRoom}
       readOnlyRules={
-        !!api.game || (mode === "online" && !!online.room && !editingRoom)
+        !!api.game ||
+        (mode === "online" && !!online.room && !editingRoom) ||
+        (mode === "lan" && !!lan.room && !editingRoom)
       }
       savingRules={savingRules}
       friendNotificationCount={
@@ -342,6 +375,9 @@ export default function Home() {
             if (mode === "computer") {
               return local.startRematch();
             }
+            if (mode === "lan") {
+              return lan.startLocalTableGame(currentGame.rules);
+            }
             return online.startOnlineGame(currentGame.rules);
           }}
         />
@@ -387,6 +423,48 @@ export default function Home() {
             setPanel("join");
             setView("room");
           }}
+          onLocalLan={
+            lan.supported
+              ? () => {
+                  setMode("lan");
+                  setView("lan");
+                }
+              : undefined
+          }
+        />
+      </>
+    );
+  } else if (mounted && view === "lan") {
+    content = (
+      <>
+        <LocalLanLobby
+          rules={lobbyRules}
+          role={lan.role}
+          hostInfo={lan.hostInfo}
+          discoveredPeers={lan.discoveredPeers}
+          discovering={lan.discovering}
+          busy={lan.busy}
+          room={lan.room}
+          playerId={lan.playerId}
+          error={lan.error}
+          controls={topBar}
+          onBack={() => {
+            void lan.leaveRoom();
+            setMode("computer");
+            setView("home");
+          }}
+          onOpenRules={() => openSettingsAt("controls")}
+          onHostTable={() => lan.hostTable(rules)}
+          onJoinTable={lan.joinTable}
+          onStartDiscovery={lan.startDiscovery}
+          onStopDiscovery={lan.stopDiscovery}
+          onLeaveRoom={lan.leaveRoom}
+          onStartGame={() => {
+            setMode("lan");
+            return lan.startLocalTableGame(lobbyRules);
+          }}
+          onAddBotSeat={lan.addBotToRoom}
+          onKickPlayer={lan.kickPlayer}
         />
       </>
     );

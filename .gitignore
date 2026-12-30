@@ -32,6 +32,9 @@
 *.keystore
 android/keystore.properties
 
+# locally built native release artifacts
+/release/
+
 # debug
 build.log
 npm-debug.log*

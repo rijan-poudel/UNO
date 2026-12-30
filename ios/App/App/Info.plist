@@ -26,6 +26,23 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>UNO uses the local network to host and join offline multiplayer games over Wi-Fi or hotspot.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_uno-local._tcp</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>np.com.rijanpoudel.uno.lan</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>uno-lan</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

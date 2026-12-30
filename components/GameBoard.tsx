@@ -31,6 +31,7 @@ import { getQuickEmoteMeta, QUICK_EMOTES } from "../lib/emotes";
 import ReactionEmblem from "./ReactionEmblem";
 import type { useUnoGame } from "../hooks/useUnoGame";
 import type { useUnoOnlineGame } from "../hooks/useUnoOnlineGame";
+import type { useUnoLocalLanGame } from "../hooks/useUnoLocalLanGame";
 import { getSideColors, type Card } from "../types/card";
 import {
   canDeclareUno,
@@ -81,7 +82,9 @@ const HowToPlayModal = dynamic(() => import("./HowToPlayModal"), {
 import { UnoWordmark } from "./ui/PageChrome";
 import { NoMercyIcon } from "./icons/NoMercyIcons";
 export type GameApi =
-  ReturnType<typeof useUnoGame> | ReturnType<typeof useUnoOnlineGame>;
+  | ReturnType<typeof useUnoGame>
+  | ReturnType<typeof useUnoOnlineGame>
+  | ReturnType<typeof useUnoLocalLanGame>;
 interface Props {
   profileMenuProps?: ProfileMenuProps;
   profileMenu?: ReactNode;

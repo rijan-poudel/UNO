@@ -7,6 +7,7 @@ import "./arena.css";
 import "./home.css";
 import "./club.css";
 import "./settings.css";
+import "./local-lan.css";
 import { SITE_DESCRIPTION, SITE_TAGLINE, SITE_URL } from "./site";
 import NativeShell from "../components/NativeShell";
 

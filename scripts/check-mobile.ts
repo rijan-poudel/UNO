@@ -121,6 +121,10 @@ const mainActivityPath = `android/app/src/main/java/${appId.split('.').join('/')
 const mainActivity = read(mainActivityPath);
 assert.match(mainActivity, new RegExp(`package\\s+${appId};`));
 assert.match(mainActivity, /extends\s+BridgeActivity/);
+assert.match(mainActivity, /registerPlugin\(LocalLanPlugin\.class\)/);
+requireFile(
+  `android/app/src/main/java/${appId.split('.').join('/')}/LocalLanPlugin.java`,
+);
 
 const capacitorGradle = read('android/app/capacitor.build.gradle');
 for (const plugin of [
@@ -140,11 +144,21 @@ const manifest = read('android/app/src/main/AndroidManifest.xml');
 const permissions = [
   ...manifest.matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g),
 ].map((match) => match[1]);
-assert.deepEqual(permissions, ['android.permission.INTERNET']);
+assert.deepEqual(permissions, [
+  'android.permission.INTERNET',
+  'android.permission.ACCESS_WIFI_STATE',
+  'android.permission.ACCESS_NETWORK_STATE',
+  'android.permission.CHANGE_WIFI_MULTICAST_STATE',
+]);
 assert.match(manifest, /android:name="\.MainActivity"/);
 assert.match(manifest, /android:exported="true"/);
 assert.match(manifest, /android:launchMode="singleTask"/);
 assert.match(manifest, /android:theme="@style\/AppTheme\.NoActionBarLaunch"/);
+assert.match(
+  manifest,
+  /<data android:scheme="uno-lan"\s*\/>/,
+  'Android manifest must register uno-lan:// deep link for camera QR joins',
+);
 
 const strings = read('android/app/src/main/res/values/strings.xml');
 assert.match(strings, /<string name="app_name">UNO<\/string>/);
@@ -270,6 +284,21 @@ assert.doesNotMatch(
   /NSAppTransportSecurity/,
   'Release app must not relax ATS',
 );
+assert.match(
+  infoPlist,
+  /<key>NSLocalNetworkUsageDescription<\/key>/,
+  'iOS Info.plist must explain local network access for hotspot play',
+);
+assert.match(
+  infoPlist,
+  /<key>NSBonjourServices<\/key>[\s\S]*?<string>_uno-local\._tcp<\/string>/,
+  'iOS Info.plist must declare _uno-local._tcp Bonjour service',
+);
+assert.match(
+  infoPlist,
+  /<key>CFBundleURLSchemes<\/key>[\s\S]*?<string>uno-lan<\/string>/,
+  'iOS Info.plist must register uno-lan:// URL scheme for camera QR joins',
+);
 
 const xcodeProject = read('ios/App/App.xcodeproj/project.pbxproj');
 assert.ok(
@@ -278,8 +307,23 @@ assert.ok(
 );
 assert.match(xcodeProject, /IPHONEOS_DEPLOYMENT_TARGET = 15\./);
 assert.match(xcodeProject, /ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;/);
+assert.ok(
+  xcodeProject.includes('LocalLanPlugin.swift'),
+  'Xcode project must compile LocalLanPlugin.swift',
+);
+assert.ok(
+  xcodeProject.includes('UnoBridgeViewController.swift'),
+  'Xcode project must compile UnoBridgeViewController.swift',
+);
 requireFile('ios/App/App/AppDelegate.swift');
 requireFile('ios/App/App/SceneDelegate.swift');
+requireFile('ios/App/App/LocalLanPlugin.swift');
+requireFile('ios/App/App/UnoBridgeViewController.swift');
+assert.match(
+  read('ios/App/App/SceneDelegate.swift'),
+  /UnoBridgeViewController\(\)/,
+  'SceneDelegate must instantiate UnoBridgeViewController to register LocalLanPlugin',
+);
 requireFile('ios/App/App/Base.lproj/Main.storyboard');
 
 const launchStoryboard = read('ios/App/App/Base.lproj/LaunchScreen.storyboard');

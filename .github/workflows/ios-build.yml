@@ -1,0 +1,82 @@
+name: Build iOS (IPA)
+
+on:
+  push:
+    branches:
+      - feat/best-free-uno
+    tags:
+      - "v*-mobile*"
+      - "v*-ios*"
+    paths:
+      - "ios/**"
+      - "app/**"
+      - "components/**"
+      - "hooks/**"
+      - "lib/**"
+      - "types/**"
+      - "capacitor.config.ts"
+      - "scripts/build-mobile.mjs"
+      - "scripts/check-mobile.ts"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Build configuration (Release produces an unsigned .ipa for AltStore/SideStore)
+        type: choice
+        default: Release
+        options:
+          - Release
+          - Debug
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static web bundle & sync Capacitor iOS
+        run: npm run mobile:build
+
+      - name: Verify Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned iOS archive
+        working-directory: ios/App
+        run: |
+          CONFIG="${{ github.event.inputs.configuration || 'Release' }}"
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration "$CONFIG" \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/UNO.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package unsigned IPA (sideloadable via AltStore / SideStore / Sideloadly)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/UNO.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qr "$GITHUB_WORKSPACE/UNO-iOS-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/UNO-iOS-unsigned.ipa"
+
+      - name: Upload UNO-iOS-unsigned.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNO-iOS-unsigned
+          path: UNO-iOS-unsigned.ipa
+          retention-days: 30

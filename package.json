@@ -21,6 +21,7 @@
     "check:audio": "tsx scripts/check-audio.ts",
     "check:mobile": "tsx scripts/check-mobile.ts",
     "mobile:build": "node scripts/build-mobile.mjs",
+    "mobile:apk": "node scripts/build-android-apk.mjs",
     "mobile:android": "npm run mobile:build && npx cap open android",
     "mobile:ios": "npm run mobile:build && npx cap open ios"
   },
@@ -32,6 +33,7 @@
     "@capacitor/status-bar": "^8.0.6",
     "lucide-react": "^1.7.0",
     "next": "16.5.0",
+    "qrcode-generator": "^2.0.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "socket.io": "^4.8.1",
