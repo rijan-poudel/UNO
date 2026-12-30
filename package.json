@@ -18,7 +18,10 @@
     "audio:prepare": "node scripts/prepare-audio.mjs",
     "format": "prettier --write app components hooks lib server scripts types docs .github *.json *.ts *.mjs *.md",
     "format:check": "prettier --check app components hooks lib server scripts types docs .github *.json *.ts *.mjs *.md",
-    "check:audio": "tsx scripts/check-audio.ts"
+    "check:audio": "tsx scripts/check-audio.ts",
+    "mobile:build": "node scripts/build-mobile.mjs",
+    "mobile:android": "npm run mobile:build && npx cap open android",
+    "mobile:ios": "npm run mobile:build && npx cap open ios"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.3",

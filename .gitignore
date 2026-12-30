@@ -27,6 +27,11 @@
 .DS_Store
 *.pem
 
+# native release signing
+*.jks
+*.keystore
+android/keystore.properties
+
 # debug
 build.log
 npm-debug.log*
