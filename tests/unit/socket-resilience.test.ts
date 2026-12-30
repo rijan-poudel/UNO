@@ -104,6 +104,22 @@ describe("Origin policy", () => {
     expect(isOriginAllowed("http://localhost:3004", site)).toBe(false);
   });
 
+  it("always admits Capacitor native WebView origins", () => {
+    for (const origin of [
+      "capacitor://localhost",
+      "ionic://localhost",
+      "http://localhost",
+      "https://localhost",
+    ]) {
+      expect(isOriginAllowed(origin, site)).toBe(true);
+      expect(
+        isOriginAllowed(origin, { configuredOrigins: [], allowLocal: false }),
+      ).toBe(true);
+    }
+    expect(isOriginAllowed("capacitor://evil.example", site)).toBe(false);
+    expect(isOriginAllowed("http://localhost:9999", site)).toBe(false);
+  });
+
   it("admits localhost and private LAN addresses only when local access is on", () => {
     const local = { configuredOrigins: [] as string[], allowLocal: true };
     expect(isOriginAllowed("http://localhost:3004", local)).toBe(true);

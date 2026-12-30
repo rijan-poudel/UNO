@@ -2,6 +2,9 @@
 import type { MetadataRoute } from "next";
 import { SITE_DESCRIPTION, SITE_TAGLINE } from "./site";
 
+// Emitted at build time so the Capacitor static export can include it too.
+export const dynamic = "force-static";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: `UNO — ${SITE_TAGLINE}`,

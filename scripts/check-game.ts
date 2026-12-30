@@ -630,6 +630,52 @@ assert.equal(
   'https://localhost.example.com/',
   'public hostnames are not confused with loopback names',
 );
+// Capacitor native bundles have a local origin but must reach the hosted table.
+const nativeGlobal = globalThis as { Capacitor?: unknown };
+const capacitorLocation = {
+  protocol: 'capacitor:',
+  hostname: 'localhost',
+  port: '',
+};
+const androidLocation = {
+  protocol: 'https:',
+  hostname: 'localhost',
+  port: '',
+};
+assert.equal(
+  resolveSocketEndpoint(undefined, androidLocation),
+  'https://localhost:3001',
+  'a plain browser preview on localhost keeps the local port',
+);
+nativeGlobal.Capacitor = {};
+try {
+  assert.equal(
+    resolveSocketEndpoint(undefined, capacitorLocation),
+    'https://uno-411x.onrender.com/',
+    'iOS bundle uses the production socket by default',
+  );
+  assert.equal(
+    resolveSocketEndpoint(undefined, androidLocation),
+    'https://uno-411x.onrender.com/',
+    'Android bundle uses the production socket by default',
+  );
+  assert.equal(
+    resolveSocketEndpoint('https://table.example.com', androidLocation),
+    'https://table.example.com/',
+    'an explicit socket URL overrides the native default',
+  );
+  assert.equal(
+    resolveSocketEndpoint(undefined, {
+      protocol: 'http:',
+      hostname: 'localhost',
+      port: '3001',
+    }),
+    'https://uno-411x.onrender.com/',
+    'native bundles never fall back to a device-local port',
+  );
+} finally {
+  delete nativeGlobal.Capacitor;
+}
 console.log('Public socket configuration and local preview endpoints passed.');
 
 for (const input of [
